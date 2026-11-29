@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+	<title>민원 목록</title>
+
+	<!-- KRDS CSS (템플릿 샘플과 같은 스타일) -->
+	<link rel="stylesheet" type="text/css" th:href="@{/css/component/output.css}"/>
+	<link rel="stylesheet" type="text/css" th:href="@{/css/egovframe.css}"/>
+
+	<script th:inline="javascript">
+		// 검색: 1페이지부터 다시 조회
+		function complaintSearch() {
+			document.getElementById('pageIndex').value = 1;
+			complaintSubmit();
+		}
+
+		// 페이지 번호 클릭 (페이지 번호 HTML이 이 함수를 호출한다)
+		function complaintPagination(pageIndex) {
+			document.getElementById('pageIndex').value = pageIndex;
+			complaintSubmit();
+		}
+
+		function complaintSubmit() {
+			var form = document.getElementById('listForm');
+			form.method = 'get';
+			form.action = /*[[@{/complaint/list.do}]]*/ '/complaint/list.do';
+			form.submit();
+		}
+	</script>
+</head>
+
+<body>
+<div id="container" class="inner">
+
+	<h2 class="heading-large">민원 목록</h2>
+
+	<div id="content_pop">
+		<!-- 검색 폼 : Enter 키로도 1페이지부터 검색한다 -->
+		<form id="listForm" th:object="${searchVO}" onsubmit="complaintSearch(); return false;">
+			<input type="hidden" id="pageIndex" name="pageIndex" th:value="${searchVO.pageIndex}" />
+
+			<div class="form-group">
+				<div class="search-wrap">
+					<div class="search-body">
+						<div class="form-conts searchOption">
+							<select id="searchStatus" name="searchStatus" class="krds-form-select medium" title="상태">
+								<option value="">전체 상태</option>
+								<option th:each="s : ${statusList}" th:value="${s.code}" th:text="${s.codeName}"
+									th:selected="${s.code == searchVO.searchStatus}"></option>
+							</select>
+						</div>
+						<div class="form-conts searchOption">
+							<select id="searchCategory" name="searchCategory" class="krds-form-select medium" title="분류">
+								<option value="">전체 분류</option>
+								<option th:each="c : ${categoryList}" th:value="${c.code}" th:text="${c.codeName}"
+									th:selected="${c.code == searchVO.searchCategory}"></option>
+							</select>
+						</div>
+						<div class="form-conts btn-ico-wrap searchKeyword">
+							<input type="text" id="searchKeyword" name="searchKeyword" maxlength="100"
+								th:value="${searchVO.searchKeyword}" class="krds-input medium" placeholder="제목 검색어를 입력하세요.">
+							<button type="button" class="krds-btn medium icon" onclick="complaintSearch()">
+								<span class="sr-only">검색</span>
+								<i class="svg-icon ico-sch"></i>
+							</button>
+						</div>
+					</div>
+				</div>
+			</div>
+		</form>
+
+		<!-- 목록 -->
+		<div class="krds-table-wrap">
+			<table class="tbl col data">
+				<colgroup>
+					<col style="width: 7%;">
+					<col style="width: 11%;">
+					<col style="width: 26%;">
+					<col style="width: 13%;">
+					<col style="width: 9%;">
+					<col style="width: 9%;">
+					<col style="width: 12.5%;">
+					<col style="width: 12.5%;">
+				</colgroup>
+				<thead>
+					<tr>
+						<th scope="col" class="text-center">번호</th>
+						<th scope="col" class="text-center">분류</th>
+						<th scope="col" class="text-center">제목</th>
+						<th scope="col" class="text-center">상태</th>
+						<th scope="col" class="text-center">등록자</th>
+						<th scope="col" class="text-center">담당자</th>
+						<th scope="col" class="text-center">접수일</th>
+						<th scope="col" class="text-center">처리기한</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr th:each="row, iterStat : ${resultList}">
+						<!-- 최신 글이 가장 큰 번호: 총 건수 - 앞 페이지의 행 수 - 현재 페이지 안의 순서 -->
+						<td class="text-center"
+							th:text="${paginationInfo.totalRecordCount - ((searchVO.pageIndex - 1) * searchVO.pageUnit) - iterStat.index}"></td>
+						<td class="text-center" th:text="${row.categoryName}"></td>
+						<!-- 제목에 상세 링크는 다음 단계(민원 상세)에서 추가한다 -->
+						<td th:text="${row.title}"></td>
+						<td class="text-center" style="white-space: nowrap;">
+							<span th:text="${row.statusName}"></span>
+							<span th:if="${row.overdueYn == 'Y'}" style="color:#d32f2f;">(기한초과)</span>
+						</td>
+						<td class="text-center" th:text="${row.requesterName}"></td>
+						<td class="text-center" th:text="${row.officerName != null} ? ${row.officerName} : '-'"></td>
+						<td class="text-center" style="white-space: nowrap;" th:text="${row.createdDate}"></td>
+						<td class="text-center" style="white-space: nowrap;" th:text="${row.dueDate}"></td>
+					</tr>
+					<tr th:if="${#lists.isEmpty(resultList)}">
+						<td class="text-center" colspan="8">조회된 민원이 없습니다.</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<!-- 페이지 번호 -->
+		<div id="paging" class="krds-pagination w-page"
+			th:utext="${#egovKrdsPaginationRenderer.renderPagination(paginationInfo, 'complaintPagination')}"></div>
+
+	</div>
+
+</div>
+</body>
+</html>

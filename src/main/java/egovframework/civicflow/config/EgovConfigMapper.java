@@ -14,7 +14,11 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 @Configuration
-@MapperScan(basePackages="egovframework.civicflow.sample.service.impl")
+@MapperScan(basePackages={
+	"egovframework.civicflow.sample.service.impl",
+	"egovframework.civicflow.complaint.service.impl"
+})
+
 public class EgovConfigMapper {
 
 	@Bean(name = "sqlSession") // DAO 방식을 활용할 경우 EgovAbstractMapper 가 찾는 Bean Name

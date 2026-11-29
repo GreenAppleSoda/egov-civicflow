@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="egovframework.civicflow.complaint.service.impl.ComplaintMapper">
+
+	<resultMap id="complaintList" type="egovframework.civicflow.complaint.service.ComplaintVO">
+		<result property="complaintId" column="complaint_id"/>
+		<result property="categoryCode" column="category_code"/>
+		<result property="categoryName" column="category_name"/>
+		<result property="title" column="title"/>
+		<result property="status" column="status"/>
+		<result property="statusName" column="status_name"/>
+		<result property="requesterId" column="requester_id"/>
+		<result property="requesterName" column="requester_name"/>
+		<result property="officerId" column="officer_id"/>
+		<result property="officerName" column="officer_name"/>
+		<result property="dueDate" column="due_date_text"/>
+		<result property="overdueYn" column="overdue_yn"/>
+		<result property="createdDate" column="created_date_text"/>
+	</resultMap>
+
+	<resultMap id="codeResult" type="egovframework.civicflow.common.CodeVO">
+		<result property="groupCode" column="group_code"/>
+		<result property="code" column="code_value"/>
+		<result property="codeName" column="code_name"/>
+		<result property="sortOrder" column="sort_order"/>
+	</resultMap>
+
+	<!-- 목록과 총 건수가 같은 검색 조건을 쓰도록 한 곳에 둔다. -->
+	<sql id="searchCondition">
+		<if test="requesterId != null">
+			AND c.requester_id = #{requesterId}
+		</if>
+		<if test="officerId != null">
+			AND c.officer_id = #{officerId}
+		</if>
+		<if test="searchStatus != null and searchStatus != ''">
+			AND c.status = #{searchStatus}
+		</if>
+		<if test="searchCategory != null and searchCategory != ''">
+			AND c.category_code = #{searchCategory}
+		</if>
+		<if test="searchKeyword != null and searchKeyword != ''">
+			AND c.title LIKE CONCAT('%', #{searchKeyword}, '%')
+		</if>
+	</sql>
+
+	<select id="selectComplaintList" parameterType="egovframework.civicflow.complaint.service.ComplaintSearchVO" resultMap="complaintList">
+		SELECT c.complaint_id
+		     , c.category_code
+		     , cat.code_name AS category_name
+		     , c.title
+		     , c.status
+		     , st.code_name AS status_name
+		     , c.requester_id
+		     , rq.user_name AS requester_name
+		     , c.officer_id
+		     , ofc.user_name AS officer_name
+		     , DATE_FORMAT(c.due_date, '%Y-%m-%d') AS due_date_text
+		     , c.overdue_yn
+		     , DATE_FORMAT(c.created_at, '%Y-%m-%d') AS created_date_text
+		  FROM complaint c
+		  JOIN users rq ON rq.user_id = c.requester_id
+		  LEFT JOIN users ofc ON ofc.user_id = c.officer_id
+		  LEFT JOIN `code` cat ON cat.group_code = 'COMPLAINT_CATEGORY' AND cat.`code` = c.category_code
+		  LEFT JOIN `code` st ON st.group_code = 'COMPLAINT_STATUS' AND st.`code` = c.status
+		 WHERE 1 = 1
+		<include refid="searchCondition"/>
+		 ORDER BY c.complaint_id DESC
+		 LIMIT #{recordCountPerPage} OFFSET #{firstIndex}
+	</select>
+
+	<select id="selectComplaintListTotCnt" parameterType="egovframework.civicflow.complaint.service.ComplaintSearchVO" resultType="int">
+		SELECT COUNT(*)
+		  FROM complaint c
+		 WHERE 1 = 1
+		<include refid="searchCondition"/>
+	</select>
+
+	<select id="selectCodeList" resultMap="codeResult">
+		SELECT group_code
+		     , `code` AS code_value
+		     , code_name
+		     , sort_order
+		  FROM `code`
+		 WHERE group_code = #{groupCode}
+		   AND use_yn = 'Y'
+		 ORDER BY sort_order, `code`
+	</select>
+
+</mapper>
