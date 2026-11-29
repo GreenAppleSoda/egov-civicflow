@@ -6,6 +6,9 @@ import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
 import org.springframework.stereotype.Service;
 
 import egovframework.civicflow.common.CodeVO;
+import egovframework.civicflow.complaint.service.ComplaintAnswerVO;
+import egovframework.civicflow.complaint.service.ComplaintDetailVO;
+import egovframework.civicflow.complaint.service.ComplaintHistoryVO;
 import egovframework.civicflow.complaint.service.ComplaintSearchVO;
 import egovframework.civicflow.complaint.service.ComplaintService;
 import egovframework.civicflow.complaint.service.ComplaintVO;
@@ -25,6 +28,21 @@ public class ComplaintServiceImpl extends EgovAbstractServiceImpl implements Com
 	@Override
 	public int selectComplaintListTotCnt(ComplaintSearchVO searchVO) throws Exception {
 		return complaintMapper.selectComplaintListTotCnt(searchVO);
+	}
+
+	@Override
+	public ComplaintDetailVO selectComplaint(Long complaintId) throws Exception {
+		return complaintMapper.selectComplaint(complaintId);
+	}
+
+	@Override
+	public List<ComplaintHistoryVO> selectComplaintHistoryList(Long complaintId) throws Exception {
+		return complaintMapper.selectComplaintHistoryList(complaintId);
+	}
+
+	@Override
+	public ComplaintAnswerVO selectComplaintAnswer(Long complaintId) throws Exception {
+		return complaintMapper.selectComplaintAnswer(complaintId);
 	}
 
 	@Override

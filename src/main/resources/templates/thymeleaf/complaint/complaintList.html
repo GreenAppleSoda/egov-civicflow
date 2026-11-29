@@ -102,8 +102,11 @@
 						<td class="text-center"
 							th:text="${paginationInfo.totalRecordCount - ((searchVO.pageIndex - 1) * searchVO.pageUnit) - iterStat.index}"></td>
 						<td class="text-center" th:text="${row.categoryName}"></td>
-						<!-- 제목에 상세 링크는 다음 단계(민원 상세)에서 추가한다 -->
-						<td th:text="${row.title}"></td>
+						<!-- 상세로 이동하면서 현재 검색 조건과 페이지를 함께 넘겨, 상세의 '목록으로'에서 그대로 돌아온다 -->
+						<td>
+							<a th:href="@{/complaint/detail.do(complaintId=${row.complaintId}, pageIndex=${searchVO.pageIndex}, searchStatus=${searchVO.searchStatus}, searchCategory=${searchVO.searchCategory}, searchKeyword=${searchVO.searchKeyword})}"
+								th:text="${row.title}"></a>
+						</td>
 						<td class="text-center" style="white-space: nowrap;">
 							<span th:text="${row.statusName}"></span>
 							<span th:if="${row.overdueYn == 'Y'}" style="color:#d32f2f;">(기한초과)</span>

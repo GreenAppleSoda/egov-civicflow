@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+	<title>민원 상세</title>
+
+	<link rel="stylesheet" type="text/css" th:href="@{/css/component/output.css}"/>
+	<link rel="stylesheet" type="text/css" th:href="@{/css/egovframe.css}"/>
+	<style>
+		.detail-th { width: 15%; text-align: center; background: #f3f5f8; white-space: nowrap; }
+		.detail-td { width: 35%; }
+		.section-title { margin: 32px 0 12px; font-size: 1.25rem; font-weight: 700; }
+		.pre-text { white-space: pre-wrap; word-break: break-word; }
+		.overdue { color: #d32f2f; }
+		.muted { color: #6b7280; }
+	</style>
+</head>
+
+<body>
+<div id="container" class="inner">
+
+	<h2 class="heading-large">민원 상세</h2>
+
+	<div id="content_pop">
+
+		<!-- 기본 정보 -->
+		<div class="krds-table-wrap">
+			<table class="tbl data">
+				<tbody>
+					<tr>
+						<th scope="row" class="detail-th">민원번호</th>
+						<td class="detail-td" th:text="${complaint.complaintId}"></td>
+						<th scope="row" class="detail-th">분류</th>
+						<td class="detail-td" th:text="${complaint.categoryName}"></td>
+					</tr>
+					<tr>
+						<th scope="row" class="detail-th">제목</th>
+						<td colspan="3" th:text="${complaint.title}"></td>
+					</tr>
+					<tr>
+						<th scope="row" class="detail-th">상태</th>
+						<td>
+							<span th:text="${complaint.statusName}"></span>
+							<span th:if="${complaint.overdueYn == 'Y'}" class="overdue">(기한초과)</span>
+						</td>
+						<th scope="row" class="detail-th">처리기한</th>
+						<td th:text="${complaint.dueDate}"></td>
+					</tr>
+					<tr>
+						<th scope="row" class="detail-th">등록자</th>
+						<td th:text="${complaint.requesterName}"></td>
+						<th scope="row" class="detail-th">담당자</th>
+						<td th:text="${complaint.officerName != null} ? ${complaint.officerName} : '-'"></td>
+					</tr>
+					<tr>
+						<th scope="row" class="detail-th">접수일시</th>
+						<td th:text="${complaint.createdDateTime}"></td>
+						<th scope="row" class="detail-th">종결일시</th>
+						<td th:text="${complaint.closedDateTime != null} ? ${complaint.closedDateTime} : '-'"></td>
+					</tr>
+					<tr>
+						<th scope="row" class="detail-th">내용</th>
+						<!-- th:text는 HTML을 이스케이프하므로 입력한 태그가 실행되지 않는다. 줄바꿈은 pre-wrap으로 보여 준다. -->
+						<td colspan="3"><div class="pre-text" th:text="${complaint.content}"></div></td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<!-- 처리 이력 -->
+		<h3 class="section-title">처리 이력</h3>
+		<div class="krds-table-wrap">
+			<table class="tbl col data">
+				<colgroup>
+					<col style="width: 18%;">
+					<col style="width: 32%;">
+					<col style="width: 18%;">
+					<col style="width: 32%;">
+				</colgroup>
+				<thead>
+					<tr>
+						<th scope="col" class="text-center">일시</th>
+						<th scope="col" class="text-center">처리</th>
+						<th scope="col" class="text-center">처리자</th>
+						<th scope="col" class="text-center">메모</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr th:each="h : ${historyList}">
+						<td class="text-center" style="white-space: nowrap;" th:text="${h.createdDateTime}"></td>
+						<td class="text-center">
+							<span th:text="${h.changeText}"></span>
+						</td>
+						<td class="text-center">
+							<span th:text="${h.actorName}"></span>
+							<span class="muted" th:if="${h.actorRoleName != null}" th:text="|(${h.actorRoleName})|"></span>
+						</td>
+						<td th:text="${h.memo != null} ? ${h.memo} : '-'"></td>
+					</tr>
+					<tr th:if="${#lists.isEmpty(historyList)}">
+						<td class="text-center" colspan="4">처리 이력이 없습니다.</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<!-- 답변 -->
+		<h3 class="section-title">답변</h3>
+		<div class="krds-table-wrap" th:if="${answer != null}">
+			<table class="tbl data">
+				<tbody>
+					<tr>
+						<th scope="row" class="detail-th">답변자</th>
+						<td class="detail-td" th:text="${answer.officerName}"></td>
+						<th scope="row" class="detail-th">답변일시</th>
+						<td class="detail-td" th:text="${answer.createdDateTime}"></td>
+					</tr>
+					<tr>
+						<th scope="row" class="detail-th">내용</th>
+						<td colspan="3"><div class="pre-text" th:text="${answer.content}"></div></td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+		<p class="muted" th:if="${answer == null}">아직 등록된 답변이 없습니다.</p>
+
+		<!-- 목록으로: 목록에서 넘어온 검색 조건과 페이지를 그대로 되돌려 준다 -->
+		<div class="page-btn-wrap" style="margin-top: 32px;">
+			<div class="btn-wrap">
+				<a class="krds-btn medium secondary"
+					th:href="@{/complaint/list.do(pageIndex=${searchVO.pageIndex}, searchStatus=${searchVO.searchStatus}, searchCategory=${searchVO.searchCategory}, searchKeyword=${searchVO.searchKeyword})}">목록으로</a>
+			</div>
+		</div>
+
+	</div>
+
+</div>
+</body>
+</html>

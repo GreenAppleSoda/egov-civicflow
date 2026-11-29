@@ -6,6 +6,9 @@ import org.apache.ibatis.annotations.Param;
 import org.egovframe.rte.psl.dataaccess.mapper.EgovMapper;
 
 import egovframework.civicflow.common.CodeVO;
+import egovframework.civicflow.complaint.service.ComplaintAnswerVO;
+import egovframework.civicflow.complaint.service.ComplaintDetailVO;
+import egovframework.civicflow.complaint.service.ComplaintHistoryVO;
 import egovframework.civicflow.complaint.service.ComplaintSearchVO;
 import egovframework.civicflow.complaint.service.ComplaintVO;
 
@@ -16,6 +19,12 @@ public interface ComplaintMapper {
 	List<ComplaintVO> selectComplaintList(ComplaintSearchVO searchVO) throws Exception;
 
 	int selectComplaintListTotCnt(ComplaintSearchVO searchVO) throws Exception;
+
+	ComplaintDetailVO selectComplaint(@Param("complaintId") Long complaintId) throws Exception;
+
+	List<ComplaintHistoryVO> selectComplaintHistoryList(@Param("complaintId") Long complaintId) throws Exception;
+
+	ComplaintAnswerVO selectComplaintAnswer(@Param("complaintId") Long complaintId) throws Exception;
 
 	List<CodeVO> selectCodeList(@Param("groupCode") String groupCode) throws Exception;
 

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+	<title th:text="${errorTitle} ?: '오류'">오류</title>
+
+	<link rel="stylesheet" type="text/css" th:href="@{/css/component/output.css}"/>
+	<link rel="stylesheet" type="text/css" th:href="@{/css/egovframe.css}"/>
+</head>
+
+<body>
+<div id="container" class="inner">
+
+	<!-- 예외 내용(스택 트레이스, SQL 등)은 화면에 보여 주지 않는다. 서버 로그에서 확인한다. -->
+	<h2 class="heading-large" th:text="${errorTitle} ?: '요청을 처리하지 못했습니다'">요청을 처리하지 못했습니다</h2>
+
+	<div id="content_pop">
+		<p th:text="${errorMessage} ?: '잠시 후 다시 시도해 주세요. 문제가 계속되면 관리자에게 문의해 주세요.'">잠시 후 다시 시도해 주세요.</p>
+
+		<div class="page-btn-wrap" style="margin-top: 32px;">
+			<div class="btn-wrap">
+				<a class="krds-btn medium" th:href="@{/complaint/list.do}">민원 목록으로</a>
+			</div>
+		</div>
+	</div>
+
+</div>
+</body>
+</html>

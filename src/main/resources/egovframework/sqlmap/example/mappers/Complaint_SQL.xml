@@ -2,6 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="egovframework.civicflow.complaint.service.impl.ComplaintMapper">
 
+	<!-- 목록의 한 행 -->
 	<resultMap id="complaintList" type="egovframework.civicflow.complaint.service.ComplaintVO">
 		<result property="complaintId" column="complaint_id"/>
 		<result property="categoryCode" column="category_code"/>
@@ -16,6 +17,36 @@
 		<result property="dueDate" column="due_date_text"/>
 		<result property="overdueYn" column="overdue_yn"/>
 		<result property="createdDate" column="created_date_text"/>
+	</resultMap>
+
+	<!-- 상세: 목록의 매핑을 이어받고 본문과 일시를 더한다 -->
+	<resultMap id="complaintDetail" type="egovframework.civicflow.complaint.service.ComplaintDetailVO" extends="complaintList">
+		<result property="content" column="content"/>
+		<result property="createdDateTime" column="created_datetime_text"/>
+		<result property="closedDateTime" column="closed_datetime_text"/>
+	</resultMap>
+
+	<resultMap id="historyResult" type="egovframework.civicflow.complaint.service.ComplaintHistoryVO">
+		<result property="historyId" column="history_id"/>
+		<result property="fromStatus" column="from_status"/>
+		<result property="fromStatusName" column="from_status_name"/>
+		<result property="toStatus" column="to_status"/>
+		<result property="toStatusName" column="to_status_name"/>
+		<result property="actorId" column="actor_id"/>
+		<result property="actorName" column="actor_name"/>
+		<result property="actorRoleName" column="actor_role_name"/>
+		<result property="officerId" column="officer_id"/>
+		<result property="officerName" column="officer_name"/>
+		<result property="memo" column="memo"/>
+		<result property="createdDateTime" column="created_datetime_text"/>
+	</resultMap>
+
+	<resultMap id="answerResult" type="egovframework.civicflow.complaint.service.ComplaintAnswerVO">
+		<result property="answerId" column="answer_id"/>
+		<result property="officerId" column="officer_id"/>
+		<result property="officerName" column="officer_name"/>
+		<result property="content" column="content"/>
+		<result property="createdDateTime" column="created_datetime_text"/>
 	</resultMap>
 
 	<resultMap id="codeResult" type="egovframework.civicflow.common.CodeVO">
@@ -74,6 +105,68 @@
 		  FROM complaint c
 		 WHERE 1 = 1
 		<include refid="searchCondition"/>
+	</select>
+
+	<!-- 민원 한 건 (없으면 결과 없음 = null) -->
+	<select id="selectComplaint" resultMap="complaintDetail">
+		SELECT c.complaint_id
+		     , c.category_code
+		     , cat.code_name AS category_name
+		     , c.title
+		     , c.content
+		     , c.status
+		     , st.code_name AS status_name
+		     , c.requester_id
+		     , rq.user_name AS requester_name
+		     , c.officer_id
+		     , ofc.user_name AS officer_name
+		     , DATE_FORMAT(c.due_date, '%Y-%m-%d') AS due_date_text
+		     , c.overdue_yn
+		     , DATE_FORMAT(c.created_at, '%Y-%m-%d') AS created_date_text
+		     , DATE_FORMAT(c.created_at, '%Y-%m-%d %H:%i') AS created_datetime_text
+		     , DATE_FORMAT(c.closed_at, '%Y-%m-%d %H:%i') AS closed_datetime_text
+		  FROM complaint c
+		  JOIN users rq ON rq.user_id = c.requester_id
+		  LEFT JOIN users ofc ON ofc.user_id = c.officer_id
+		  LEFT JOIN `code` cat ON cat.group_code = 'COMPLAINT_CATEGORY' AND cat.`code` = c.category_code
+		  LEFT JOIN `code` st ON st.group_code = 'COMPLAINT_STATUS' AND st.`code` = c.status
+		 WHERE c.complaint_id = #{complaintId}
+	</select>
+
+	<!-- 처리 이력: 오래된 순 (처리 일시가 같으면 입력된 순서) -->
+	<select id="selectComplaintHistoryList" resultMap="historyResult">
+		SELECT h.history_id
+		     , h.from_status
+		     , fs.code_name AS from_status_name
+		     , h.to_status
+		     , ts.code_name AS to_status_name
+		     , h.actor_id
+		     , ac.user_name AS actor_name
+		     , rl.code_name AS actor_role_name
+		     , h.officer_id
+		     , ofc.user_name AS officer_name
+		     , h.memo
+		     , DATE_FORMAT(h.created_at, '%Y-%m-%d %H:%i') AS created_datetime_text
+		  FROM complaint_history h
+		  JOIN users ac ON ac.user_id = h.actor_id
+		  LEFT JOIN users ofc ON ofc.user_id = h.officer_id
+		  LEFT JOIN `code` fs ON fs.group_code = 'COMPLAINT_STATUS' AND fs.`code` = h.from_status
+		  LEFT JOIN `code` ts ON ts.group_code = 'COMPLAINT_STATUS' AND ts.`code` = h.to_status
+		  LEFT JOIN `code` rl ON rl.group_code = 'USER_ROLE' AND rl.`code` = ac.user_role
+		 WHERE h.complaint_id = #{complaintId}
+		 ORDER BY h.created_at, h.history_id
+	</select>
+
+	<!-- 답변 (민원당 최대 1건, 없으면 null) -->
+	<select id="selectComplaintAnswer" resultMap="answerResult">
+		SELECT a.answer_id
+		     , a.officer_id
+		     , ofc.user_name AS officer_name
+		     , a.content
+		     , DATE_FORMAT(a.created_at, '%Y-%m-%d %H:%i') AS created_datetime_text
+		  FROM complaint_answer a
+		  JOIN users ofc ON ofc.user_id = a.officer_id
+		 WHERE a.complaint_id = #{complaintId}
 	</select>
 
 	<select id="selectCodeList" resultMap="codeResult">

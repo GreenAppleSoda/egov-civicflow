@@ -108,20 +108,20 @@ public class EgovConfigWeb implements WebMvcConfigurer, ApplicationContextAware 
 	@Override
 	public void configureHandlerExceptionResolvers(List<HandlerExceptionResolver> resolvers) {
 		Properties prop = new Properties();
-		prop.setProperty("org.springframework.dao.DataAccessException", "sample/egovSampleError");
-		prop.setProperty("org.springframework.transaction.TransactionException", "sample/egovSampleError");
-		prop.setProperty("org.egovframe.rte.fdl.cmmn.exception.EgovBizException", "sample/egovSampleError");
-		prop.setProperty("org.springframework.security.AccessDeniedException", "sample/egovSampleError");
-		prop.setProperty("java.lang.Throwable", "sample/egovSampleError");
-
+		prop.setProperty("org.springframework.dao.DataAccessException", "common/error");
+		prop.setProperty("org.springframework.transaction.TransactionException", "common/error");
+		prop.setProperty("org.egovframe.rte.fdl.cmmn.exception.EgovBizException", "common/error");
+		prop.setProperty("org.springframework.security.access.AccessDeniedException", "common/error");
+		prop.setProperty("java.lang.Throwable", "common/error");
+	
 		Properties statusCode = new Properties();
-		statusCode.setProperty("sample/egovSampleError", "400");
-		statusCode.setProperty("sample/egovSampleError", "500");
-
+		statusCode.setProperty("common/error", "500");
+	
 		SimpleMappingExceptionResolver smer = new SimpleMappingExceptionResolver();
-		smer.setDefaultErrorView("sample/egovSampleError");
+		smer.setDefaultErrorView("common/error");
 		smer.setExceptionMappings(prop);
 		smer.setStatusCodes(statusCode);
+		smer.setWarnLogCategory("egovframework.civicflow.exception");
 		resolvers.add(smer);
 	}
 

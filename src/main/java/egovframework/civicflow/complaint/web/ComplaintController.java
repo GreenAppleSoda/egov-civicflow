@@ -11,11 +11,14 @@ import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.RequestParam;
 
+import egovframework.civicflow.complaint.service.ComplaintDetailVO;
 import egovframework.civicflow.complaint.service.ComplaintSearchVO;
 import egovframework.civicflow.complaint.service.ComplaintService;
 import egovframework.civicflow.complaint.service.ComplaintVO;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletResponse;
 
 @Controller
 public class ComplaintController {
@@ -74,6 +77,52 @@ public class ComplaintController {
 		model.addAttribute("statusList", complaintService.selectCodeList("COMPLAINT_STATUS"));
 
 		return "complaint/complaintList";
+	}
+
+	/**
+	 * 민원 상세를 조회한다. (FR-C-04, 기본 정보, 처리 이력, 답변)
+	 * 목록에서 넘어온 검색 조건(searchVO)은 '목록으로' 버튼에서 그대로 되돌려 주려고 함께 받는다.
+	 *
+	 * 임시: 목록과 같이 아직 조회 권한(BR-02)을 적용하지 않는다. 로그인 단계에서 본인 민원인지 확인한다.
+	 */
+	@GetMapping("/complaint/detail.do")
+	public String selectComplaintDetail(
+			@RequestParam(name = "complaintId", required = false) String complaintIdParam,
+			@ModelAttribute("searchVO") ComplaintSearchVO searchVO,
+			BindingResult bindingResult, ModelMap model, HttpServletResponse response) throws Exception {
+
+		if (bindingResult.hasErrors()) {
+			searchVO = new ComplaintSearchVO();
+			model.addAttribute("searchVO", searchVO);
+		}
+
+		// 번호가 없거나 숫자가 아니어도 오류 화면(500)이 아니라 '찾을 수 없음'(404)으로 안내한다.
+		Long complaintId = toLong(complaintIdParam);
+		ComplaintDetailVO complaint = (complaintId == null) ? null : complaintService.selectComplaint(complaintId);
+
+		if (complaint == null) {
+			response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+			model.addAttribute("errorTitle", "민원을 찾을 수 없습니다");
+			model.addAttribute("errorMessage", "존재하지 않는 민원이거나 잘못된 주소입니다.");
+			return "common/error";
+		}
+
+		model.addAttribute("complaint", complaint);
+		model.addAttribute("historyList", complaintService.selectComplaintHistoryList(complaintId));
+		model.addAttribute("answer", complaintService.selectComplaintAnswer(complaintId));
+
+		return "complaint/complaintDetail";
+	}
+
+	private Long toLong(String value) {
+		if (value == null || value.isBlank()) {
+			return null;
+		}
+		try {
+			return Long.valueOf(value.trim());
+		} catch (NumberFormatException e) {
+			return null;
+		}
 	}
 
 }

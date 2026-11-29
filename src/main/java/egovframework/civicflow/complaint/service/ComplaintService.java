@@ -21,6 +21,27 @@ public interface ComplaintService {
 	int selectComplaintListTotCnt(ComplaintSearchVO searchVO) throws Exception;
 
 	/**
+	 * 민원 한 건을 조회한다.
+	 * @param complaintId - 민원 ID
+	 * @return 민원 상세 (없으면 null)
+	 */
+	ComplaintDetailVO selectComplaint(Long complaintId) throws Exception;
+
+	/**
+	 * 민원의 처리 이력을 오래된 순으로 조회한다.
+	 * @param complaintId - 민원 ID
+	 * @return 처리 이력
+	 */
+	List<ComplaintHistoryVO> selectComplaintHistoryList(Long complaintId) throws Exception;
+
+	/**
+	 * 민원의 답변을 조회한다.
+	 * @param complaintId - 민원 ID
+	 * @return 답변 (아직 없으면 null)
+	 */
+	ComplaintAnswerVO selectComplaintAnswer(Long complaintId) throws Exception;
+
+	/**
 	 * 공통코드 목록을 조회한다. (사용 중인 코드만, 정렬 순서대로)
 	 * @param groupCode - 코드 그룹 (예: COMPLAINT_CATEGORY)
 	 * @return 코드 목록
