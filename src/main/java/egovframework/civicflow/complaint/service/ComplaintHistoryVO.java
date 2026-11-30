@@ -14,6 +14,9 @@ public class ComplaintHistoryVO implements Serializable {
 
 	private Long historyId;
 
+	/** 민원 ID (이력을 저장할 때 필요) */
+	private Long complaintId;
+
 	/** 이전 상태 (최초 등록은 null) */
 	private String fromStatus;
 	private String fromStatusName;

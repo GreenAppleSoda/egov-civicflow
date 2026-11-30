@@ -180,4 +180,49 @@
 		 ORDER BY sort_order, `code`
 	</select>
 
+	<!-- 사용 중인 공통코드인지 (분류 선택값 검증용) -->
+	<select id="countActiveCode" resultType="int">
+		SELECT COUNT(*)
+		  FROM `code`
+		 WHERE group_code = #{groupCode}
+		   AND `code` = #{code}
+		   AND use_yn = 'Y'
+	</select>
+
+	<!-- 민원 등록: 상태는 접수, 처리 기한은 접수일 + 7일 (BR-06). 생성된 ID를 complaintId에 돌려준다. -->
+	<insert id="insertComplaint" parameterType="egovframework.civicflow.complaint.service.ComplaintRegisterVO"
+		useGeneratedKeys="true" keyProperty="complaintId" keyColumn="complaint_id">
+		INSERT INTO complaint
+		     ( category_code
+		     , title
+		     , content
+		     , status
+		     , requester_id
+		     , due_date )
+		VALUES
+		     ( #{categoryCode}
+		     , #{title}
+		     , #{content}
+		     , 'RECEIVED'
+		     , #{requesterId}
+		     , DATE_ADD(CURDATE(), INTERVAL 7 DAY) )
+	</insert>
+
+	<insert id="insertComplaintHistory" parameterType="egovframework.civicflow.complaint.service.ComplaintHistoryVO">
+		INSERT INTO complaint_history
+		     ( complaint_id
+		     , from_status
+		     , to_status
+		     , actor_id
+		     , officer_id
+		     , memo )
+		VALUES
+		     ( #{complaintId}
+		     , #{fromStatus}
+		     , #{toStatus}
+		     , #{actorId}
+		     , #{officerId}
+		     , #{memo} )
+	</insert>
+
 </mapper>

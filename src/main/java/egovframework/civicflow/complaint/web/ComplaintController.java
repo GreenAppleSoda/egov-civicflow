@@ -11,17 +11,27 @@ import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import egovframework.civicflow.complaint.service.ComplaintDetailVO;
+import egovframework.civicflow.complaint.service.ComplaintRegisterVO;
 import egovframework.civicflow.complaint.service.ComplaintSearchVO;
 import egovframework.civicflow.complaint.service.ComplaintService;
 import egovframework.civicflow.complaint.service.ComplaintVO;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 
 @Controller
 public class ComplaintController {
+
+	/**
+	 * 임시: 아직 로그인이 없어서 민원 등록자를 데모 민원인(citizen1, user_id 4)으로 고정한다.
+	 * 로그인 단계에서 로그인한 사용자의 ID로 바꾼다. (화면에서 받은 값은 쓰지 않는다.)
+	 */
+	private static final Long TEMP_REQUESTER_ID = 4L;
 
 	@Resource(name = "complaintService")
 	private ComplaintService complaintService;
@@ -35,7 +45,7 @@ public class ComplaintController {
 	 */
 	@InitBinder
 	public void initBinder(WebDataBinder binder) {
-		binder.setDisallowedFields("requesterId", "officerId",
+		binder.setDisallowedFields("requesterId", "officerId", "complaintId",
 				"firstIndex", "lastIndex", "recordCountPerPage", "pageUnit", "pageSize");
 	}
 
@@ -112,6 +122,41 @@ public class ComplaintController {
 		model.addAttribute("answer", complaintService.selectComplaintAnswer(complaintId));
 
 		return "complaint/complaintDetail";
+	}
+
+	/** 민원 등록 화면 (FR-C-02) */
+	@GetMapping("/complaint/register.do")
+	public String registerView(ModelMap model) throws Exception {
+		model.addAttribute("registerVO", new ComplaintRegisterVO());
+		model.addAttribute("categoryList", complaintService.selectCodeList("COMPLAINT_CATEGORY"));
+		return "complaint/complaintRegister";
+	}
+
+	/**
+	 * 민원을 등록한다. 입력 오류가 있으면 입력한 값을 유지한 채 등록 화면을 다시 보여 주고,
+	 * 성공하면 상세 화면으로 이동(redirect)한다. (새로고침해도 다시 등록되지 않는다.)
+	 */
+	@PostMapping("/complaint/register.do")
+	public String register(@Valid @ModelAttribute("registerVO") ComplaintRegisterVO registerVO,
+			BindingResult bindingResult, ModelMap model, RedirectAttributes redirectAttributes) throws Exception {
+
+		// 분류는 화면의 선택 목록에서 고르지만 요청은 조작될 수 있으므로, 실제 사용 중인 코드인지 서버에서 확인한다.
+		if (!bindingResult.hasFieldErrors("categoryCode") && !complaintService.isActiveCategory(registerVO.getCategoryCode())) {
+			bindingResult.rejectValue("categoryCode", "invalid", "분류를 선택해 주세요.");
+		}
+
+		if (bindingResult.hasErrors()) {
+			model.addAttribute("categoryList", complaintService.selectCodeList("COMPLAINT_CATEGORY"));
+			return "complaint/complaintRegister";
+		}
+
+		// 등록자는 요청 값이 아니라 서버가 정한 값을 쓴다. (임시: 데모 민원인)
+		registerVO.setRequesterId(TEMP_REQUESTER_ID);
+		Long complaintId = complaintService.insertComplaint(registerVO);
+
+		redirectAttributes.addFlashAttribute("message", "민원이 등록되었습니다.");
+		redirectAttributes.addAttribute("complaintId", complaintId);
+		return "redirect:/complaint/detail.do";
 	}
 
 	private Long toLong(String value) {

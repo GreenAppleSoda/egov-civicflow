@@ -24,6 +24,10 @@
 
 	<div id="content_pop">
 
+		<!-- 등록 직후 한 번만 보이는 안내 (리다이렉트 때 전달된 flash 값) -->
+		<div th:if="${message != null}" th:text="${message}" role="status"
+			style="margin-bottom: 16px; padding: 12px 16px; border: 1px solid #1a73e8; border-radius: 6px; background: #e8f0fe; color: #174ea6;"></div>
+
 		<!-- 기본 정보 -->
 		<div class="krds-table-wrap">
 			<table class="tbl data">

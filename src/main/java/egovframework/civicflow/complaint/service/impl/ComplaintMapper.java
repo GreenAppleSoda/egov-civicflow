@@ -9,6 +9,7 @@ import egovframework.civicflow.common.CodeVO;
 import egovframework.civicflow.complaint.service.ComplaintAnswerVO;
 import egovframework.civicflow.complaint.service.ComplaintDetailVO;
 import egovframework.civicflow.complaint.service.ComplaintHistoryVO;
+import egovframework.civicflow.complaint.service.ComplaintRegisterVO;
 import egovframework.civicflow.complaint.service.ComplaintSearchVO;
 import egovframework.civicflow.complaint.service.ComplaintVO;
 
@@ -27,5 +28,12 @@ public interface ComplaintMapper {
 	ComplaintAnswerVO selectComplaintAnswer(@Param("complaintId") Long complaintId) throws Exception;
 
 	List<CodeVO> selectCodeList(@Param("groupCode") String groupCode) throws Exception;
+
+	int countActiveCode(@Param("groupCode") String groupCode, @Param("code") String code) throws Exception;
+
+	/** 민원을 저장하고 생성된 ID를 vo.complaintId에 채운다. */
+	int insertComplaint(ComplaintRegisterVO vo) throws Exception;
+
+	int insertComplaintHistory(ComplaintHistoryVO vo) throws Exception;
 
 }
