@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- 로그인한 사용자 표시줄: 이름, 역할, 로그아웃. 다른 화면에서 th:replace로 가져다 쓴다. -->
+<div th:fragment="userbar" th:if="${loginUser != null}"
+	style="display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 8px 0;">
+	<span>
+		<strong th:text="${loginUser.userName}"></strong>
+		<span th:text="|(${loginUser.roleName})|" style="color: #6b7280;"></span>
+	</span>
+	<!-- 로그아웃은 POST + CSRF 토큰이 필요하므로 th:action 폼으로 보낸다. -->
+	<form th:action="@{/logout.do}" method="post" style="margin: 0;">
+		<button type="submit" class="krds-btn small secondary">로그아웃</button>
+	</form>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="egovframework.civicflow.user.service.impl.UserMapper">
+
+	<resultMap id="userResult" type="egovframework.civicflow.user.service.UserVO">
+		<result property="userId" column="user_id"/>
+		<result property="loginId" column="login_id"/>
+		<result property="passwordHash" column="password_hash"/>
+		<result property="userName" column="user_name"/>
+		<result property="email" column="email"/>
+		<result property="userRole" column="user_role"/>
+		<result property="useYn" column="use_yn"/>
+	</resultMap>
+
+	<!-- 로그인용 조회. login_id는 UNIQUE이므로 최대 1건이다. -->
+	<select id="selectUserByLoginId" resultMap="userResult">
+		SELECT user_id
+		     , login_id
+		     , password_hash
+		     , user_name
+		     , email
+		     , user_role
+		     , use_yn
+		  FROM users
+		 WHERE login_id = #{loginId}
+	</select>
+
+</mapper>

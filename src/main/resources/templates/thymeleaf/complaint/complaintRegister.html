@@ -43,6 +43,9 @@
 <body>
 <div id="container" class="inner">
 
+	<!-- 로그인한 사용자 표시줄 (이름, 역할, 로그아웃) -->
+	<div th:replace="~{common/header :: userbar}"></div>
+
 	<h2 class="heading-large">민원 등록</h2>
 
 	<!-- th:action은 나중에 Spring Security(CSRF)를 적용하면 토큰을 자동으로 넣어 준다. -->

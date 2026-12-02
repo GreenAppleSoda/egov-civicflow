@@ -16,7 +16,8 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 @Configuration
 @MapperScan(basePackages={
 	"egovframework.civicflow.sample.service.impl",
-	"egovframework.civicflow.complaint.service.impl"
+	"egovframework.civicflow.complaint.service.impl",
+	"egovframework.civicflow.user.service.impl"
 })
 
 public class EgovConfigMapper {
