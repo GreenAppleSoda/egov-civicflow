@@ -50,6 +50,16 @@ public class ComplaintController {
 	}
 
 	/**
+	 * 첫 화면(/): 민원 목록으로 보낸다.
+	 * 로그인 전이면 Spring Security가 먼저 로그인 화면으로 보내고, 로그인 후에는 이 주소를 거쳐 목록으로 이동한다.
+	 * (템플릿 샘플 컨트롤러의 "/" 매핑은 이 매핑과 겹치므로 삭제해야 한다.)
+	 */
+	@GetMapping("/")
+	public String home() {
+		return "redirect:/complaint/list.do";
+	}
+
+	/**
 	 * 민원 목록을 조회한다. (FR-C-03, 상태·분류 필터, 제목 검색, 페이징)
 	 *
 	 * 임시: 아직 로그인이 없어서 역할별 조회 범위(BR-02)를 적용하지 않고 전체 민원을 보여 준다.

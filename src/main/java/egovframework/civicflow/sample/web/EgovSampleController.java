@@ -64,10 +64,10 @@ public class EgovSampleController {
 	@Resource(name = "propertiesService")
 	private EgovPropertyService propertiesService;
 
-	@GetMapping("/")
-	public String index(@ModelAttribute("sampleVO") SampleVO sampleVO, ModelMap model) throws Exception {
-		return this.selectSampleList(sampleVO, model);
-	}
+	// @GetMapping("/")
+	// public String index(@ModelAttribute("sampleVO") SampleVO sampleVO, ModelMap model) throws Exception {
+	// 	return this.selectSampleList(sampleVO, model);
+	// } // 첫 화면("/")을 민원목록으로 수정
 
 	/**
 	 * 글 목록을 조회한다. (pageing)

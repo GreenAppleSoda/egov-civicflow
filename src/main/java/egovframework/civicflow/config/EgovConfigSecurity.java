@@ -1,12 +1,20 @@
 package egovframework.civicflow.config;
 
+import java.util.Set;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
+import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.web.accept.HeaderContentNegotiationStrategy;
 
 /**
  * 인증(로그인) 설정 (FR-C-01, SR-01, SR-02, SR-04).
@@ -26,20 +34,34 @@ public class EgovConfigSecurity {
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+
+		// '로그인 후 돌아갈 주소'로 저장하는 요청을 화면(HTML)을 여는 GET 요청으로만 제한한다.
+		// 제한하지 않으면 로그인 화면이 불러오는 글꼴(.woff)처럼 로그인 전에 막힌 파일 요청이 '돌아갈 주소'를 덮어써서,
+		// 로그인에 성공한 뒤 원래 화면 대신 그 파일로 이동(다운로드 창)하게 된다.
+		// 브라우저가 화면을 열 때는 Accept 헤더에 text/html이 있고, 글꼴·이미지 요청은 */* 또는 image/* 이다.
+		MediaTypeRequestMatcher htmlPage = new MediaTypeRequestMatcher(new HeaderContentNegotiationStrategy(), MediaType.TEXT_HTML);
+		htmlPage.setIgnoredMediaTypes(Set.of(MediaType.ALL));
+		RequestMatcher getOnly = request -> "GET".equals(request.getMethod());
+
+		HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
+		requestCache.setRequestMatcher(new AndRequestMatcher(getOnly, htmlPage));
+
 		http
 			.authorizeHttpRequests(auth -> auth
-				// 화면 꾸미기용 정적 파일 (EgovConfigWeb의 리소스 핸들러와 같은 범위)
-				.requestMatchers("/css/**", "/js/**", "/images/**", "/img/**", "/favicon.ico", "/.well-known/**").permitAll()
+				// 화면 꾸미기용 정적 파일. 글꼴 파일이 있는 폴더도 여기에 있어야 로그인 화면에서 글꼴이 보인다.
+				// (EgovConfigWeb의 리소스 핸들러 범위 + 글꼴 폴더)
+				.requestMatchers("/css/**", "/js/**", "/images/**", "/img/**", "/fonts/**", "/favicon.ico", "/.well-known/**").permitAll()
 				// 로그인 화면, 오류 화면
 				.requestMatchers("/login.do", "/error").permitAll()
 				// 나머지는 로그인 필요
 				.anyRequest().authenticated())
+			.requestCache(cache -> cache.requestCache(requestCache))
 			.formLogin(form -> form
 				.loginPage("/login.do")
 				.loginProcessingUrl("/login.do")
 				.usernameParameter("loginId")
 				.passwordParameter("password")
-				// 로그인 전에 가려던 주소가 있으면 그곳으로, 없으면 민원 목록으로 이동한다.
+				// 로그인 전에 가려던 화면이 있으면 그곳으로, 없으면 민원 목록으로 이동한다.
 				.defaultSuccessUrl("/complaint/list.do")
 				.failureUrl("/login.do?error")
 				.permitAll())
