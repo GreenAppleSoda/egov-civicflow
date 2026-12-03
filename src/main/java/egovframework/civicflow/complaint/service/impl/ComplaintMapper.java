@@ -21,7 +21,9 @@ public interface ComplaintMapper {
 
 	int selectComplaintListTotCnt(ComplaintSearchVO searchVO) throws Exception;
 
-	ComplaintDetailVO selectComplaint(@Param("complaintId") Long complaintId) throws Exception;
+	/** requesterId, officerId가 null이 아니면 그 범위 안의 민원만 조회한다. */
+	ComplaintDetailVO selectComplaint(@Param("complaintId") Long complaintId,
+			@Param("requesterId") Long requesterId, @Param("officerId") Long officerId) throws Exception;
 
 	List<ComplaintHistoryVO> selectComplaintHistoryList(@Param("complaintId") Long complaintId) throws Exception;
 

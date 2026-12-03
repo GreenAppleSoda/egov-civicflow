@@ -107,7 +107,7 @@
 		<include refid="searchCondition"/>
 	</select>
 
-	<!-- 민원 한 건 (없으면 결과 없음 = null) -->
+	<!-- 민원 한 건. 조회 범위(requesterId, officerId) 밖이면 없는 것과 똑같이 결과 없음(null)이다. -->
 	<select id="selectComplaint" resultMap="complaintDetail">
 		SELECT c.complaint_id
 		     , c.category_code
@@ -131,6 +131,12 @@
 		  LEFT JOIN `code` cat ON cat.group_code = 'COMPLAINT_CATEGORY' AND cat.`code` = c.category_code
 		  LEFT JOIN `code` st ON st.group_code = 'COMPLAINT_STATUS' AND st.`code` = c.status
 		 WHERE c.complaint_id = #{complaintId}
+		<if test="requesterId != null">
+		   AND c.requester_id = #{requesterId}
+		</if>
+		<if test="officerId != null">
+		   AND c.officer_id = #{officerId}
+		</if>
 	</select>
 
 	<!-- 처리 이력: 오래된 순 (처리 일시가 같으면 입력된 순서) -->

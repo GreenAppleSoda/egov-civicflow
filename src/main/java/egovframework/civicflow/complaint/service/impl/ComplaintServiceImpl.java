@@ -11,6 +11,7 @@ import egovframework.civicflow.complaint.service.ComplaintAnswerVO;
 import egovframework.civicflow.complaint.service.ComplaintDetailVO;
 import egovframework.civicflow.complaint.service.ComplaintHistoryVO;
 import egovframework.civicflow.complaint.service.ComplaintRegisterVO;
+import egovframework.civicflow.complaint.service.ComplaintScope;
 import egovframework.civicflow.complaint.service.ComplaintSearchVO;
 import egovframework.civicflow.complaint.service.ComplaintService;
 import egovframework.civicflow.complaint.service.ComplaintVO;
@@ -33,8 +34,8 @@ public class ComplaintServiceImpl extends EgovAbstractServiceImpl implements Com
 	}
 
 	@Override
-	public ComplaintDetailVO selectComplaint(Long complaintId) throws Exception {
-		return complaintMapper.selectComplaint(complaintId);
+	public ComplaintDetailVO selectComplaint(Long complaintId, ComplaintScope scope) throws Exception {
+		return complaintMapper.selectComplaint(complaintId, scope.requesterId(), scope.officerId());
 	}
 
 	@Override

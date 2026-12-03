@@ -21,11 +21,14 @@ public interface ComplaintService {
 	int selectComplaintListTotCnt(ComplaintSearchVO searchVO) throws Exception;
 
 	/**
-	 * 민원 한 건을 조회한다.
+	 * 민원 한 건을 조회한다. 조회 범위(scope) 안에 있는 민원만 돌려준다. (BR-02)
+	 * 없는 민원이거나 볼 권한이 없는 민원이면 구분하지 않고 똑같이 null을 돌려준다.
+	 * (다른 사람의 민원 번호가 존재하는지 알아내지 못하게 하기 위함)
 	 * @param complaintId - 민원 ID
-	 * @return 민원 상세 (없으면 null)
+	 * @param scope - 로그인 사용자가 볼 수 있는 범위
+	 * @return 민원 상세 (없거나 볼 수 없으면 null)
 	 */
-	ComplaintDetailVO selectComplaint(Long complaintId) throws Exception;
+	ComplaintDetailVO selectComplaint(Long complaintId, ComplaintScope scope) throws Exception;
 
 	/**
 	 * 민원의 처리 이력을 오래된 순으로 조회한다.

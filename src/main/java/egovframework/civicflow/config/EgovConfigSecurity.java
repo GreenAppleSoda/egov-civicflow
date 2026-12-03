@@ -21,7 +21,7 @@ import org.springframework.web.accept.HeaderContentNegotiationStrategy;
  * - 로그인하지 않으면 정적 파일과 로그인 화면 외에는 접근할 수 없다.
  * - 비밀번호는 BCrypt 해시로 비교한다. (users.password_hash)
  * - CSRF 보호가 켜져 있다. POST 폼은 th:action을 써야 토큰이 자동으로 들어간다.
- * 역할별 접근 제어(BR-02)는 다음 단계에서 추가한다.
+ * 역할별 접근 제어(BR-02): 민원 등록은 민원인만, 민원 조회 범위는 컨트롤러와 SQL이 역할별로 제한한다.
  */
 @Configuration
 @EnableWebSecurity
@@ -53,9 +53,13 @@ public class EgovConfigSecurity {
 				.requestMatchers("/css/**", "/js/**", "/images/**", "/img/**", "/fonts/**", "/favicon.ico", "/.well-known/**").permitAll()
 				// 로그인 화면, 오류 화면
 				.requestMatchers("/login.do", "/error").permitAll()
-				// 나머지는 로그인 필요
+				// 민원 등록은 민원인만 (BR-02). 화면에서 버튼을 숨기는 것과 별개로 서버가 직접 막는다.
+				.requestMatchers("/complaint/register.do").hasRole("CITIZEN")
+				// 나머지는 로그인 필요 (조회 범위는 컨트롤러와 SQL에서 역할별로 제한한다)
 				.anyRequest().authenticated())
 			.requestCache(cache -> cache.requestCache(requestCache))
+			// 권한이 없을 때 기본 403 화면 대신 우리 오류 화면으로 안내한다.
+			.exceptionHandling(handling -> handling.accessDeniedPage("/access-denied.do"))
 			.formLogin(form -> form
 				.loginPage("/login.do")
 				.loginProcessingUrl("/login.do")

@@ -37,7 +37,8 @@
 	<!-- 로그인한 사용자 표시줄 (이름, 역할, 로그아웃) -->
 	<div th:replace="~{common/header :: userbar}"></div>
 
-	<h2 class="heading-large">민원 목록</h2>
+	<!-- 역할에 따라 "내 민원 목록", "배정된 민원 목록", "전체 민원 목록" -->
+	<h2 class="heading-large" th:text="${listTitle}">민원 목록</h2>
 
 	<div id="content_pop">
 		<!-- 검색 폼 : Enter 키로도 1페이지부터 검색한다 -->
@@ -70,7 +71,8 @@
 							</button>
 						</div>
 					</div>
-					<div class="page-btn-wrap">
+					<!-- 민원 등록은 민원인만 할 수 있으므로 담당자와 관리자에게는 버튼을 보여 주지 않는다. -->
+					<div class="page-btn-wrap" th:if="${loginUser != null and loginUser.role == 'CITIZEN'}">
 						<a class="krds-btn medium" th:href="@{/complaint/register.do}">민원 등록</a>
 					</div>
 				</div>
