@@ -31,6 +31,10 @@
 		<div th:if="${message != null}" th:text="${message}" role="status"
 			style="margin-bottom: 16px; padding: 12px 16px; border: 1px solid #1a73e8; border-radius: 6px; background: #e8f0fe; color: #174ea6;"></div>
 
+		<!-- 실패 안내: 배정이 거절되었을 때 한 번만 보인다. -->
+		<div th:if="${errorMessage != null}" th:text="${errorMessage}" role="alert"
+			style="margin-bottom: 16px; padding: 12px 16px; border: 1px solid #d32f2f; border-radius: 6px; background: #fdecea; color: #b71c1c;"></div>
+
 		<!-- 기본 정보 -->
 		<div class="krds-table-wrap">
 			<table class="tbl data">
@@ -73,6 +77,33 @@
 					</tr>
 				</tbody>
 			</table>
+		</div>
+
+		<!-- 담당자 배정 / 재배정: 관리자만, 접수 또는 배정 상태일 때만 보인다. (서버에서도 같은 조건으로 막는다.) -->
+		<div th:if="${loginUser != null and loginUser.role == 'ADMIN' and officerList != null}">
+			<h3 class="section-title" th:text="${complaint.status == 'RECEIVED'} ? '담당자 배정' : '담당자 재배정'">담당자 배정</h3>
+
+			<p class="muted" th:if="${#lists.isEmpty(officerList)}">배정할 수 있는 다른 담당자가 없습니다.</p>
+
+			<form th:unless="${#lists.isEmpty(officerList)}" th:action="@{/admin/complaint/assign.do}" method="post"
+				onsubmit="return confirm(this.dataset.confirm);"
+				th:attr="data-confirm=${complaint.status == 'RECEIVED'} ? '이 담당자에게 배정하시겠습니까?' : '담당자를 변경하시겠습니까?'">
+				<input type="hidden" name="complaintId" th:value="${complaint.complaintId}">
+				<!-- 처리 후 상세로 돌아와도 '목록으로' 버튼이 같은 검색 조건과 페이지로 돌아가도록 이어서 보낸다. -->
+				<input type="hidden" name="pageIndex" th:value="${searchVO.pageIndex}">
+				<input type="hidden" name="searchStatus" th:value="${searchVO.searchStatus}">
+				<input type="hidden" name="searchCategory" th:value="${searchVO.searchCategory}">
+				<input type="hidden" name="searchKeyword" th:value="${searchVO.searchKeyword}">
+
+				<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
+					<select name="officerId" class="krds-form-select" title="담당자" required style="min-width: 200px;">
+						<option value="">담당자를 선택하세요</option>
+						<option th:each="o : ${officerList}" th:value="${o.officerId}" th:text="${o.officerName}"></option>
+					</select>
+					<input type="text" name="memo" class="krds-input" maxlength="500" placeholder="메모 (선택, 처리 이력에 남습니다)" style="flex: 1; min-width: 240px;">
+					<button type="submit" class="krds-btn medium" th:text="${complaint.status == 'RECEIVED'} ? '배정' : '재배정'">배정</button>
+				</div>
+			</form>
 		</div>
 
 		<!-- 처리 이력 -->

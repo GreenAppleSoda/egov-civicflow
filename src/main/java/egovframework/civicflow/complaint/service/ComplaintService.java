@@ -59,6 +59,26 @@ public interface ComplaintService {
 	Long insertComplaint(ComplaintRegisterVO vo) throws Exception;
 
 	/**
+	 * 담당자로 배정할 수 있는 사람(사용 중인 담당자 계정)의 목록을 조회한다.
+	 * @return 담당자 목록 (이름순)
+	 */
+	List<OfficerVO> selectActiveOfficerList() throws Exception;
+
+	/**
+	 * 담당자를 배정하거나 재배정한다. (FR-A-04, BR-09)
+	 * - 접수 상태: 담당자를 지정하고 상태를 배정으로 바꾼다. 이력은 접수 -> 배정.
+	 * - 배정 상태: 담당자만 바꾸고 상태는 유지한다. 이력은 배정 -> 배정(새 담당자 기록).
+	 * - 그 외 상태(처리중, 완료, 반려, 취소)에서는 담당자를 바꿀 수 없다.
+	 * 민원 변경과 이력 저장은 한 트랜잭션이다.
+	 * @param complaintId - 민원 ID
+	 * @param officerId - 배정할 담당자 ID
+	 * @param memo - 이력에 남길 메모 (비어 있으면 기본 문구)
+	 * @param actorId - 처리한 관리자 ID
+	 * @return 처리 결과
+	 */
+	ComplaintAssignResult assignOfficer(Long complaintId, Long officerId, String memo, Long actorId) throws Exception;
+
+	/**
 	 * 공통코드 목록을 조회한다. (사용 중인 코드만, 정렬 순서대로)
 	 * @param groupCode - 코드 그룹 (예: COMPLAINT_CATEGORY)
 	 * @return 코드 목록

@@ -56,6 +56,11 @@
 		<result property="sortOrder" column="sort_order"/>
 	</resultMap>
 
+	<resultMap id="officerResult" type="egovframework.civicflow.complaint.service.OfficerVO">
+		<result property="officerId" column="officer_id"/>
+		<result property="officerName" column="officer_name"/>
+	</resultMap>
+
 	<!-- 목록과 총 건수가 같은 검색 조건을 쓰도록 한 곳에 둔다. -->
 	<sql id="searchCondition">
 		<if test="requesterId != null">
@@ -230,5 +235,41 @@
 		     , #{officerId}
 		     , #{memo} )
 	</insert>
+
+	<!-- 배정할 수 있는 담당자: 담당자 역할이면서 사용 중인 계정만 -->
+	<select id="selectActiveOfficerList" resultMap="officerResult">
+		SELECT user_id AS officer_id
+		     , user_name AS officer_name
+		  FROM users
+		 WHERE user_role = 'OFFICER'
+		   AND use_yn = 'Y'
+		 ORDER BY user_name, user_id
+	</select>
+
+	<select id="countActiveOfficer" resultType="int">
+		SELECT COUNT(*)
+		  FROM users
+		 WHERE user_id = #{userId}
+		   AND user_role = 'OFFICER'
+		   AND use_yn = 'Y'
+	</select>
+
+	<!-- 최초 배정: 접수 상태일 때만 담당자를 지정하고 배정으로 바꾼다. -->
+	<update id="updateComplaintAssign">
+		UPDATE complaint
+		   SET officer_id = #{officerId}
+		     , status = 'ASSIGNED'
+		 WHERE complaint_id = #{complaintId}
+		   AND status = 'RECEIVED'
+	</update>
+
+	<!-- 재배정: 배정 상태이고 담당자가 읽었던 그대로일 때만 담당자를 바꾼다. 상태는 그대로 둔다. (BR-09) -->
+	<update id="updateComplaintReassign">
+		UPDATE complaint
+		   SET officer_id = #{officerId}
+		 WHERE complaint_id = #{complaintId}
+		   AND status = 'ASSIGNED'
+		   AND officer_id = #{currentOfficerId}
+	</update>
 
 </mapper>

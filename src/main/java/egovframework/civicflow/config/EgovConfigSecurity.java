@@ -53,6 +53,8 @@ public class EgovConfigSecurity {
 				.requestMatchers("/css/**", "/js/**", "/images/**", "/img/**", "/fonts/**", "/favicon.ico", "/.well-known/**").permitAll()
 				// 로그인 화면, 오류 화면
 				.requestMatchers("/login.do", "/error").permitAll()
+				// 관리 기능(/admin/**)은 관리자만. 담당자 배정 등이 여기에 속한다.
+				.requestMatchers("/admin/**").hasRole("ADMIN")
 				// 민원 등록은 민원인만 (BR-02). 화면에서 버튼을 숨기는 것과 별개로 서버가 직접 막는다.
 				.requestMatchers("/complaint/register.do").hasRole("CITIZEN")
 				// 나머지는 로그인 필요 (조회 범위는 컨트롤러와 SQL에서 역할별로 제한한다)

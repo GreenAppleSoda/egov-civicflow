@@ -12,6 +12,7 @@ import egovframework.civicflow.complaint.service.ComplaintHistoryVO;
 import egovframework.civicflow.complaint.service.ComplaintRegisterVO;
 import egovframework.civicflow.complaint.service.ComplaintSearchVO;
 import egovframework.civicflow.complaint.service.ComplaintVO;
+import egovframework.civicflow.complaint.service.OfficerVO;
 
 /** 민원 데이터 처리 매퍼. SQL은 Complaint_SQL.xml에 있다. (namespace = 이 인터페이스의 전체 이름) */
 @EgovMapper("complaintMapper")
@@ -37,5 +38,18 @@ public interface ComplaintMapper {
 	int insertComplaint(ComplaintRegisterVO vo) throws Exception;
 
 	int insertComplaintHistory(ComplaintHistoryVO vo) throws Exception;
+
+	/** 사용 중인 담당자 계정 목록 (배정 선택용) */
+	List<OfficerVO> selectActiveOfficerList() throws Exception;
+
+	/** 사용 중인 담당자 계정이면 1, 아니면 0 */
+	int countActiveOfficer(@Param("userId") Long userId) throws Exception;
+
+	/** 접수 상태인 민원을 배정 상태로 바꾸며 담당자를 지정한다. 바뀐 행이 없으면 0 (그 사이 상태가 바뀜) */
+	int updateComplaintAssign(@Param("complaintId") Long complaintId, @Param("officerId") Long officerId) throws Exception;
+
+	/** 배정 상태이고 담당자가 currentOfficerId인 민원의 담당자를 바꾼다. 바뀐 행이 없으면 0 (그 사이 바뀜) */
+	int updateComplaintReassign(@Param("complaintId") Long complaintId, @Param("officerId") Long officerId,
+			@Param("currentOfficerId") Long currentOfficerId) throws Exception;
 
 }

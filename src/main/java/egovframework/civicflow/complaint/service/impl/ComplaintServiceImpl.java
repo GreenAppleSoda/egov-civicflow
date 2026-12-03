@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import egovframework.civicflow.common.CodeVO;
 import egovframework.civicflow.complaint.service.ComplaintAnswerVO;
+import egovframework.civicflow.complaint.service.ComplaintAssignResult;
 import egovframework.civicflow.complaint.service.ComplaintDetailVO;
 import egovframework.civicflow.complaint.service.ComplaintHistoryVO;
 import egovframework.civicflow.complaint.service.ComplaintRegisterVO;
@@ -15,6 +16,7 @@ import egovframework.civicflow.complaint.service.ComplaintScope;
 import egovframework.civicflow.complaint.service.ComplaintSearchVO;
 import egovframework.civicflow.complaint.service.ComplaintService;
 import egovframework.civicflow.complaint.service.ComplaintVO;
+import egovframework.civicflow.complaint.service.OfficerVO;
 import jakarta.annotation.Resource;
 
 @Service("complaintService")
@@ -51,6 +53,66 @@ public class ComplaintServiceImpl extends EgovAbstractServiceImpl implements Com
 	@Override
 	public List<CodeVO> selectCodeList(String groupCode) throws Exception {
 		return complaintMapper.selectCodeList(groupCode);
+	}
+
+	@Override
+	public List<OfficerVO> selectActiveOfficerList() throws Exception {
+		return complaintMapper.selectActiveOfficerList();
+	}
+
+	/**
+	 * 담당자 배정·재배정. 민원 변경과 이력 저장을 한 트랜잭션으로 묶는다.
+	 * 변경 SQL은 '현재 상태(와 현재 담당자)가 예상한 그대로일 때만' 바뀌도록 조건을 걸어서,
+	 * 읽은 뒤 저장하기 전에 다른 사람이 먼저 바꿨다면 0건이 갱신되고 INVALID_STATE로 끝낸다.
+	 * 실패 결과는 아무것도 저장하지 않은 상태에서만 돌려주므로 롤백이 필요하지 않다.
+	 */
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public ComplaintAssignResult assignOfficer(Long complaintId, Long officerId, String memo, Long actorId) throws Exception {
+		if (memo != null && memo.length() > 500) {
+			throw new IllegalArgumentException("메모는 500자 이내여야 합니다.");
+		}
+
+		ComplaintDetailVO complaint = complaintMapper.selectComplaint(complaintId, null, null);
+		if (complaint == null) {
+			return ComplaintAssignResult.NOT_FOUND;
+		}
+
+		String status = complaint.getStatus();
+		boolean firstAssign = "RECEIVED".equals(status);
+		if (!firstAssign && !"ASSIGNED".equals(status)) {
+			return ComplaintAssignResult.INVALID_STATE;
+		}
+
+		if (complaintMapper.countActiveOfficer(officerId) == 0) {
+			return ComplaintAssignResult.INVALID_OFFICER;
+		}
+
+		if (firstAssign) {
+			if (complaintMapper.updateComplaintAssign(complaintId, officerId) != 1) {
+				return ComplaintAssignResult.INVALID_STATE;
+			}
+		} else {
+			if (officerId.equals(complaint.getOfficerId())) {
+				return ComplaintAssignResult.SAME_OFFICER;
+			}
+			if (complaintMapper.updateComplaintReassign(complaintId, officerId, complaint.getOfficerId()) != 1) {
+				return ComplaintAssignResult.INVALID_STATE;
+			}
+		}
+
+		// 이력: 최초 배정은 접수 -> 배정, 재배정은 배정 -> 배정(새 담당자와 사유 기록)
+		ComplaintHistoryVO history = new ComplaintHistoryVO();
+		history.setComplaintId(complaintId);
+		history.setFromStatus(firstAssign ? "RECEIVED" : "ASSIGNED");
+		history.setToStatus("ASSIGNED");
+		history.setActorId(actorId);
+		history.setOfficerId(officerId);
+		String trimmed = (memo == null) ? "" : memo.trim();
+		history.setMemo(trimmed.isEmpty() ? (firstAssign ? "최초 배정" : "재배정") : trimmed);
+		complaintMapper.insertComplaintHistory(history);
+
+		return firstAssign ? ComplaintAssignResult.ASSIGNED : ComplaintAssignResult.REASSIGNED;
 	}
 
 	@Override

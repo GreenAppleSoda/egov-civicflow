@@ -1,5 +1,6 @@
 package egovframework.civicflow.complaint.web;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.egovframe.rte.fdl.property.EgovPropertyService;
@@ -17,12 +18,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import egovframework.civicflow.complaint.service.ComplaintAccessPolicy;
+import egovframework.civicflow.complaint.service.ComplaintAssignResult;
 import egovframework.civicflow.complaint.service.ComplaintDetailVO;
 import egovframework.civicflow.complaint.service.ComplaintRegisterVO;
 import egovframework.civicflow.complaint.service.ComplaintScope;
 import egovframework.civicflow.complaint.service.ComplaintSearchVO;
 import egovframework.civicflow.complaint.service.ComplaintService;
 import egovframework.civicflow.complaint.service.ComplaintVO;
+import egovframework.civicflow.complaint.service.OfficerVO;
 import egovframework.civicflow.security.CivicUserDetails;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
@@ -127,10 +130,7 @@ public class ComplaintController {
 		ComplaintDetailVO complaint = (complaintId == null) ? null : complaintService.selectComplaint(complaintId, scope);
 
 		if (complaint == null) {
-			response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-			model.addAttribute("errorTitle", "민원을 찾을 수 없습니다");
-			model.addAttribute("errorMessage", "존재하지 않는 민원이거나 잘못된 주소입니다.");
-			return "common/error";
+			return notFound(model, response);
 		}
 
 		// 여기까지 왔다면 이 사용자가 볼 수 있는 민원이므로 이력과 답변을 이어서 조회한다.
@@ -138,7 +138,95 @@ public class ComplaintController {
 		model.addAttribute("historyList", complaintService.selectComplaintHistoryList(complaintId));
 		model.addAttribute("answer", complaintService.selectComplaintAnswer(complaintId));
 
+		// 관리자는 접수·배정 상태의 민원에 담당자를 지정(재지정)할 수 있으므로, 고를 수 있는 담당자 목록을 함께 준다.
+		// 재배정일 때는 현재 담당자를 목록에서 뺀다.
+		if ("ADMIN".equals(loginUser.getRole())
+				&& ("RECEIVED".equals(complaint.getStatus()) || "ASSIGNED".equals(complaint.getStatus()))) {
+			List<OfficerVO> officerList = new ArrayList<>(complaintService.selectActiveOfficerList());
+			officerList.removeIf(o -> o.getOfficerId().equals(complaint.getOfficerId()));
+			model.addAttribute("officerList", officerList);
+		}
+
 		return "complaint/complaintDetail";
+	}
+
+	/**
+	 * 담당자를 배정하거나 재배정한다. (FR-A-04, BR-09) 관리자만 접근할 수 있다. (EgovConfigSecurity의 /admin/** 규칙)
+	 * 처리 후에는 상세 화면으로 이동(redirect)하고, 결과 문구는 한 번만 보이는 안내(flash)로 전달한다.
+	 * 목록에서 넘어온 검색 조건은 상세의 '목록으로' 버튼에서 돌아갈 수 있도록 그대로 이어서 보낸다.
+	 */
+	@PostMapping("/admin/complaint/assign.do")
+	public String assign(@AuthenticationPrincipal CivicUserDetails loginUser,
+			@RequestParam(name = "complaintId", required = false) String complaintIdParam,
+			@RequestParam(name = "officerId", required = false) String officerIdParam,
+			@RequestParam(name = "memo", required = false) String memo,
+			@ModelAttribute("searchVO") ComplaintSearchVO searchVO,
+			BindingResult bindingResult, ModelMap model, HttpServletResponse response,
+			RedirectAttributes redirectAttributes) throws Exception {
+
+		// URL 규칙이 이미 막고 있지만, 이 메서드가 다른 경로로 열리더라도 관리자가 아니면 처리하지 않는다.
+		if (!"ADMIN".equals(loginUser.getRole())) {
+			response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+			model.addAttribute("errorTitle", "접근할 수 없습니다");
+			model.addAttribute("errorMessage", "이 작업을 할 수 있는 권한이 없습니다.");
+			return "common/error";
+		}
+
+		if (bindingResult.hasErrors()) {
+			searchVO = new ComplaintSearchVO();
+		}
+
+		Long complaintId = toLong(complaintIdParam);
+		if (complaintId == null) {
+			return notFound(model, response);
+		}
+
+		// 상세로 돌아갈 때 목록의 검색 조건을 유지한다.
+		redirectAttributes.addAttribute("complaintId", complaintId);
+		redirectAttributes.addAttribute("pageIndex", searchVO.getPageIndex());
+		redirectAttributes.addAttribute("searchStatus", searchVO.getSearchStatus());
+		redirectAttributes.addAttribute("searchCategory", searchVO.getSearchCategory());
+		redirectAttributes.addAttribute("searchKeyword", searchVO.getSearchKeyword());
+
+		Long officerId = toLong(officerIdParam);
+		if (officerId == null) {
+			redirectAttributes.addFlashAttribute("errorMessage", "배정할 담당자를 선택해 주세요.");
+			return "redirect:/complaint/detail.do";
+		}
+		if (memo != null && memo.length() > 500) {
+			redirectAttributes.addFlashAttribute("errorMessage", "메모는 500자 이내로 입력해 주세요.");
+			return "redirect:/complaint/detail.do";
+		}
+
+		ComplaintAssignResult result = complaintService.assignOfficer(complaintId, officerId, memo, loginUser.getUserId());
+
+		if (result == ComplaintAssignResult.NOT_FOUND) {
+			return notFound(model, response);
+		}
+		if (result == ComplaintAssignResult.ASSIGNED || result == ComplaintAssignResult.REASSIGNED) {
+			redirectAttributes.addFlashAttribute("message", assignMessage(result));
+		} else {
+			redirectAttributes.addFlashAttribute("errorMessage", assignMessage(result));
+		}
+		return "redirect:/complaint/detail.do";
+	}
+
+	private String notFound(ModelMap model, HttpServletResponse response) {
+		response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+		model.addAttribute("errorTitle", "민원을 찾을 수 없습니다");
+		model.addAttribute("errorMessage", "존재하지 않는 민원이거나 잘못된 주소입니다.");
+		return "common/error";
+	}
+
+	private String assignMessage(ComplaintAssignResult result) {
+		return switch (result) {
+			case ASSIGNED -> "담당자를 배정했습니다.";
+			case REASSIGNED -> "담당자를 재배정했습니다.";
+			case INVALID_STATE -> "담당자를 바꿀 수 없는 상태이거나, 그 사이에 다른 사람이 먼저 처리했습니다. 최신 상태를 확인해 주세요.";
+			case INVALID_OFFICER -> "선택한 담당자를 배정할 수 없습니다. (담당자가 아니거나 사용할 수 없는 계정입니다.)";
+			case SAME_OFFICER -> "현재 담당자와 같은 사람입니다. 다른 담당자를 선택해 주세요.";
+			case NOT_FOUND -> "민원을 찾을 수 없습니다.";
+		};
 	}
 
 	/** 민원 등록 화면 (FR-C-02). 접근은 민원인만 가능하다. (EgovConfigSecurity에서 차단) */
