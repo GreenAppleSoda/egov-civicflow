@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import egovframework.civicflow.common.CodeVO;
+import egovframework.civicflow.complaint.service.ComplaintActionResult;
 import egovframework.civicflow.complaint.service.ComplaintAnswerVO;
 import egovframework.civicflow.complaint.service.ComplaintAssignResult;
 import egovframework.civicflow.complaint.service.ComplaintDetailVO;
@@ -113,6 +114,120 @@ public class ComplaintServiceImpl extends EgovAbstractServiceImpl implements Com
 		complaintMapper.insertComplaintHistory(history);
 
 		return firstAssign ? ComplaintAssignResult.ASSIGNED : ComplaintAssignResult.REASSIGNED;
+	}
+
+	/**
+	 * 처리 시작. 담당자 본인에게 배정된 민원만 조회되도록 담당자 범위로 읽어서,
+	 * 없는 민원과 남의 민원을 구분하지 않고 NOT_FOUND로 돌려준다. (BR-02)
+	 */
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public ComplaintActionResult startProcessing(Long complaintId, Long officerId) throws Exception {
+		ComplaintDetailVO complaint = complaintMapper.selectComplaint(complaintId, null, officerId);
+		if (complaint == null) {
+			return ComplaintActionResult.NOT_FOUND;
+		}
+		if (!"ASSIGNED".equals(complaint.getStatus())) {
+			return ComplaintActionResult.INVALID_STATE;
+		}
+		if (complaintMapper.updateComplaintStatus(complaintId, "ASSIGNED", "IN_PROGRESS", officerId) != 1) {
+			return ComplaintActionResult.INVALID_STATE;
+		}
+		saveHistory(complaintId, "ASSIGNED", "IN_PROGRESS", officerId, officerId, "처리 시작");
+		return ComplaintActionResult.DONE;
+	}
+
+	/**
+	 * 답변 등록과 완료. 답변 저장, 상태 변경(종결 일시 기록), 이력 저장을 한 트랜잭션으로 묶는다.
+	 * 입력 검증과 상태 변경 조건 확인을 모두 통과한 뒤에만 저장하므로, 실패 결과는 아무것도 저장하지 않은 상태에서 돌려준다.
+	 */
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public ComplaintActionResult completeComplaint(Long complaintId, Long officerId, String answerContent) throws Exception {
+		ComplaintDetailVO complaint = complaintMapper.selectComplaint(complaintId, null, officerId);
+		if (complaint == null) {
+			return ComplaintActionResult.NOT_FOUND;
+		}
+		if (!"IN_PROGRESS".equals(complaint.getStatus())) {
+			return ComplaintActionResult.INVALID_STATE;
+		}
+		String content = cleanText(answerContent, 4000);
+		if (content == null) {
+			return ComplaintActionResult.INVALID_INPUT;
+		}
+		if (complaintMapper.updateComplaintClose(complaintId, "IN_PROGRESS", "COMPLETED", officerId) != 1) {
+			return ComplaintActionResult.INVALID_STATE;
+		}
+		complaintMapper.insertComplaintAnswer(complaintId, officerId, content);
+		saveHistory(complaintId, "IN_PROGRESS", "COMPLETED", officerId, officerId, "답변 등록 및 처리 완료");
+		return ComplaintActionResult.DONE;
+	}
+
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public ComplaintActionResult rejectByOfficer(Long complaintId, Long officerId, String reason) throws Exception {
+		ComplaintDetailVO complaint = complaintMapper.selectComplaint(complaintId, null, officerId);
+		if (complaint == null) {
+			return ComplaintActionResult.NOT_FOUND;
+		}
+		String from = complaint.getStatus();
+		if (!"ASSIGNED".equals(from) && !"IN_PROGRESS".equals(from)) {
+			return ComplaintActionResult.INVALID_STATE;
+		}
+		String cleaned = cleanText(reason, 500);
+		if (cleaned == null) {
+			return ComplaintActionResult.INVALID_INPUT;
+		}
+		if (complaintMapper.updateComplaintClose(complaintId, from, "REJECTED", officerId) != 1) {
+			return ComplaintActionResult.INVALID_STATE;
+		}
+		saveHistory(complaintId, from, "REJECTED", officerId, officerId, cleaned);
+		return ComplaintActionResult.DONE;
+	}
+
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public ComplaintActionResult rejectByAdmin(Long complaintId, Long adminId, String reason) throws Exception {
+		ComplaintDetailVO complaint = complaintMapper.selectComplaint(complaintId, null, null);
+		if (complaint == null) {
+			return ComplaintActionResult.NOT_FOUND;
+		}
+		if (!"RECEIVED".equals(complaint.getStatus())) {
+			return ComplaintActionResult.INVALID_STATE;
+		}
+		String cleaned = cleanText(reason, 500);
+		if (cleaned == null) {
+			return ComplaintActionResult.INVALID_INPUT;
+		}
+		// 접수 상태에는 담당자가 없으므로 담당자 조건 없이 상태만 확인한다.
+		if (complaintMapper.updateComplaintClose(complaintId, "RECEIVED", "REJECTED", null) != 1) {
+			return ComplaintActionResult.INVALID_STATE;
+		}
+		saveHistory(complaintId, "RECEIVED", "REJECTED", adminId, null, cleaned);
+		return ComplaintActionResult.DONE;
+	}
+
+	/** 앞뒤 공백을 지운 문자열을 돌려준다. 비어 있거나 최대 길이를 넘으면 null (입력 오류) */
+	private String cleanText(String value, int maxLength) {
+		if (value == null) {
+			return null;
+		}
+		String trimmed = value.trim();
+		if (trimmed.isEmpty() || trimmed.length() > maxLength) {
+			return null;
+		}
+		return trimmed;
+	}
+
+	private void saveHistory(Long complaintId, String from, String to, Long actorId, Long officerId, String memo) throws Exception {
+		ComplaintHistoryVO history = new ComplaintHistoryVO();
+		history.setComplaintId(complaintId);
+		history.setFromStatus(from);
+		history.setToStatus(to);
+		history.setActorId(actorId);
+		history.setOfficerId(officerId);
+		history.setMemo(memo);
+		complaintMapper.insertComplaintHistory(history);
 	}
 
 	@Override

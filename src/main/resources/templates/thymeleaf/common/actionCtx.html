@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- 상세 화면의 처리 폼(배정, 처리 시작, 완료, 반려)마다 필요한 숨김 값. th:replace로 가져다 쓴다.
+     민원 번호와, 처리 후 상세의 '목록으로' 버튼이 같은 검색 조건과 페이지로 돌아가도록 목록의 검색 조건을 함께 보낸다. -->
+<th:block th:fragment="ctx">
+	<input type="hidden" name="complaintId" th:value="${complaint.complaintId}">
+	<input type="hidden" name="pageIndex" th:value="${searchVO.pageIndex}">
+	<input type="hidden" name="searchStatus" th:value="${searchVO.searchStatus}">
+	<input type="hidden" name="searchCategory" th:value="${searchVO.searchCategory}">
+	<input type="hidden" name="searchKeyword" th:value="${searchVO.searchKeyword}">
+</th:block>
+
+</body>
+</html>

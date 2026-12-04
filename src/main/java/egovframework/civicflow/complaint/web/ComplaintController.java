@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import egovframework.civicflow.complaint.service.ComplaintAccessPolicy;
+import egovframework.civicflow.complaint.service.ComplaintActionResult;
+import egovframework.civicflow.complaint.service.ComplaintActions;
 import egovframework.civicflow.complaint.service.ComplaintAssignResult;
 import egovframework.civicflow.complaint.service.ComplaintDetailVO;
 import egovframework.civicflow.complaint.service.ComplaintRegisterVO;
@@ -138,10 +140,13 @@ public class ComplaintController {
 		model.addAttribute("historyList", complaintService.selectComplaintHistoryList(complaintId));
 		model.addAttribute("answer", complaintService.selectComplaintAnswer(complaintId));
 
-		// 관리자는 접수·배정 상태의 민원에 담당자를 지정(재지정)할 수 있으므로, 고를 수 있는 담당자 목록을 함께 준다.
-		// 재배정일 때는 현재 담당자를 목록에서 뺀다.
-		if ("ADMIN".equals(loginUser.getRole())
-				&& ("RECEIVED".equals(complaint.getStatus()) || "ASSIGNED".equals(complaint.getStatus()))) {
+		// 이 사용자가 이 민원에 할 수 있는 처리(배정, 처리 시작, 답변·완료, 반려)를 화면에 알려 준다.
+		// 화면의 표시 여부일 뿐이고, 실제 처리는 URL 규칙과 서비스가 다시 확인한다.
+		ComplaintActions actions = ComplaintAccessPolicy.actionsOf(loginUser.getRole(), complaint.getStatus());
+		model.addAttribute("actions", actions);
+
+		// 담당자를 지정(재지정)할 수 있을 때는 고를 수 있는 담당자 목록을 함께 준다. 재배정일 때는 현재 담당자를 뺀다.
+		if (actions.isCanAssign()) {
 			List<OfficerVO> officerList = new ArrayList<>(complaintService.selectActiveOfficerList());
 			officerList.removeIf(o -> o.getOfficerId().equals(complaint.getOfficerId()));
 			model.addAttribute("officerList", officerList);
@@ -182,11 +187,7 @@ public class ComplaintController {
 		}
 
 		// 상세로 돌아갈 때 목록의 검색 조건을 유지한다.
-		redirectAttributes.addAttribute("complaintId", complaintId);
-		redirectAttributes.addAttribute("pageIndex", searchVO.getPageIndex());
-		redirectAttributes.addAttribute("searchStatus", searchVO.getSearchStatus());
-		redirectAttributes.addAttribute("searchCategory", searchVO.getSearchCategory());
-		redirectAttributes.addAttribute("searchKeyword", searchVO.getSearchKeyword());
+		addSearchContext(redirectAttributes, searchVO, complaintId);
 
 		Long officerId = toLong(officerIdParam);
 		if (officerId == null) {
@@ -209,6 +210,118 @@ public class ComplaintController {
 			redirectAttributes.addFlashAttribute("errorMessage", assignMessage(result));
 		}
 		return "redirect:/complaint/detail.do";
+	}
+
+	/** 처리 시작 (FR-O-02). 담당자만 접근할 수 있다. (EgovConfigSecurity의 /officer/** 규칙) */
+	@PostMapping("/officer/complaint/start.do")
+	public String start(@AuthenticationPrincipal CivicUserDetails loginUser,
+			@RequestParam(name = "complaintId", required = false) String complaintIdParam,
+			@ModelAttribute("searchVO") ComplaintSearchVO searchVO,
+			BindingResult bindingResult, ModelMap model, HttpServletResponse response,
+			RedirectAttributes redirectAttributes) throws Exception {
+		return handleAction(loginUser, "OFFICER", complaintIdParam, searchVO, bindingResult, model, response, redirectAttributes,
+				id -> complaintService.startProcessing(id, loginUser.getUserId()),
+				"처리를 시작했습니다.", null);
+	}
+
+	/** 답변 등록과 처리 완료 (FR-O-03, BR-03). 답변이 없으면 완료할 수 없다. */
+	@PostMapping("/officer/complaint/complete.do")
+	public String complete(@AuthenticationPrincipal CivicUserDetails loginUser,
+			@RequestParam(name = "complaintId", required = false) String complaintIdParam,
+			@RequestParam(name = "answer", required = false) String answer,
+			@ModelAttribute("searchVO") ComplaintSearchVO searchVO,
+			BindingResult bindingResult, ModelMap model, HttpServletResponse response,
+			RedirectAttributes redirectAttributes) throws Exception {
+		return handleAction(loginUser, "OFFICER", complaintIdParam, searchVO, bindingResult, model, response, redirectAttributes,
+				id -> complaintService.completeComplaint(id, loginUser.getUserId(), answer),
+				"답변을 등록하고 처리를 완료했습니다.", "답변 내용을 입력해 주세요. (4000자 이내)");
+	}
+
+	/** 담당자의 반려 (FR-O-04, BR-03). 사유가 없으면 반려할 수 없다. */
+	@PostMapping("/officer/complaint/reject.do")
+	public String rejectByOfficer(@AuthenticationPrincipal CivicUserDetails loginUser,
+			@RequestParam(name = "complaintId", required = false) String complaintIdParam,
+			@RequestParam(name = "reason", required = false) String reason,
+			@ModelAttribute("searchVO") ComplaintSearchVO searchVO,
+			BindingResult bindingResult, ModelMap model, HttpServletResponse response,
+			RedirectAttributes redirectAttributes) throws Exception {
+		return handleAction(loginUser, "OFFICER", complaintIdParam, searchVO, bindingResult, model, response, redirectAttributes,
+				id -> complaintService.rejectByOfficer(id, loginUser.getUserId(), reason),
+				"민원을 반려했습니다.", "반려 사유를 입력해 주세요. (500자 이내)");
+	}
+
+	/** 관리자의 반려 (BR-03): 아직 배정되지 않은 접수 민원만 반려할 수 있다. */
+	@PostMapping("/admin/complaint/reject.do")
+	public String rejectByAdmin(@AuthenticationPrincipal CivicUserDetails loginUser,
+			@RequestParam(name = "complaintId", required = false) String complaintIdParam,
+			@RequestParam(name = "reason", required = false) String reason,
+			@ModelAttribute("searchVO") ComplaintSearchVO searchVO,
+			BindingResult bindingResult, ModelMap model, HttpServletResponse response,
+			RedirectAttributes redirectAttributes) throws Exception {
+		return handleAction(loginUser, "ADMIN", complaintIdParam, searchVO, bindingResult, model, response, redirectAttributes,
+				id -> complaintService.rejectByAdmin(id, loginUser.getUserId(), reason),
+				"민원을 반려했습니다.", "반려 사유를 입력해 주세요. (500자 이내)");
+	}
+
+	/** 서비스의 처리 한 번을 나타낸다. (민원 번호를 받아 결과를 돌려준다.) */
+	private interface ActionCall {
+		ComplaintActionResult run(Long complaintId) throws Exception;
+	}
+
+	/**
+	 * 처리 시작, 완료, 반려 요청의 공통 흐름.
+	 * 1) 호출한 사용자의 역할 확인 (URL 규칙과 별개의 이중 확인)  2) 민원 번호 확인
+	 * 3) 서비스 호출  4) 결과 문구를 한 번만 보이는 안내(flash)로 전달하고 상세로 이동(redirect)
+	 * 처리 후 상세의 '목록으로' 버튼이 같은 검색 조건으로 돌아가도록 검색 조건을 이어서 보낸다.
+	 */
+	private String handleAction(CivicUserDetails loginUser, String requiredRole, String complaintIdParam,
+			ComplaintSearchVO searchVO, BindingResult bindingResult, ModelMap model, HttpServletResponse response,
+			RedirectAttributes redirectAttributes, ActionCall call, String doneMessage, String invalidInputMessage)
+			throws Exception {
+
+		if (!requiredRole.equals(loginUser.getRole())) {
+			response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+			model.addAttribute("errorTitle", "접근할 수 없습니다");
+			model.addAttribute("errorMessage", "이 작업을 할 수 있는 권한이 없습니다.");
+			return "common/error";
+		}
+
+		if (bindingResult.hasErrors()) {
+			searchVO = new ComplaintSearchVO();
+		}
+
+		Long complaintId = toLong(complaintIdParam);
+		if (complaintId == null) {
+			return notFound(model, response);
+		}
+		addSearchContext(redirectAttributes, searchVO, complaintId);
+
+		ComplaintActionResult result = call.run(complaintId);
+		switch (result) {
+			case NOT_FOUND:
+				return notFound(model, response);
+			case DONE:
+				redirectAttributes.addFlashAttribute("message", doneMessage);
+				break;
+			case INVALID_INPUT:
+				redirectAttributes.addFlashAttribute("errorMessage", invalidInputMessage);
+				break;
+			case INVALID_STATE:
+			default:
+				redirectAttributes.addFlashAttribute("errorMessage",
+						"처리할 수 없는 상태입니다. 이미 처리되었거나 그 사이에 다른 사람이 상태를 바꿨을 수 있습니다. 최신 상태를 확인해 주세요.");
+				break;
+		}
+		return "redirect:/complaint/detail.do";
+	}
+
+	/** 처리 후 상세로 돌아갈 때 쓸 민원 번호와 목록의 검색 조건을 redirect 파라미터로 담는다. */
+	private void addSearchContext(RedirectAttributes redirectAttributes, ComplaintSearchVO searchVO, Long complaintId) {
+		redirectAttributes.addAttribute("complaintId", complaintId);
+		redirectAttributes.addAttribute("pageIndex", searchVO.getPageIndex());
+		redirectAttributes.addAttribute("searchStatus", searchVO.getSearchStatus());
+		redirectAttributes.addAttribute("searchCategory", searchVO.getSearchCategory());
+		redirectAttributes.addAttribute("searchKeyword", searchVO.getSearchKeyword());
 	}
 
 	private String notFound(ModelMap model, HttpServletResponse response) {

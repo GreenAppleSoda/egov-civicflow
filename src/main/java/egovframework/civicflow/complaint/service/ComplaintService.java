@@ -79,6 +79,31 @@ public interface ComplaintService {
 	ComplaintAssignResult assignOfficer(Long complaintId, Long officerId, String memo, Long actorId) throws Exception;
 
 	/**
+	 * 처리 시작 (FR-O-02): 배정된 민원을 처리중으로 바꾼다. 담당자 본인에게 배정된 민원만 처리할 수 있다.
+	 * 배정 -> 처리중
+	 */
+	ComplaintActionResult startProcessing(Long complaintId, Long officerId) throws Exception;
+
+	/**
+	 * 답변 등록과 처리 완료 (FR-O-03, BR-03): 답변을 저장하고 민원을 완료로 바꾼다.
+	 * 답변 저장, 상태 변경, 이력 저장은 한 트랜잭션이다. 완료하면 종결 일시가 기록되고 더 이상 바꿀 수 없다. (BR-04)
+	 * 처리중 -> 완료
+	 */
+	ComplaintActionResult completeComplaint(Long complaintId, Long officerId, String answerContent) throws Exception;
+
+	/**
+	 * 담당자의 반려 (FR-O-04, BR-03): 사유를 이력에 남기고 반려로 종결한다.
+	 * 배정 또는 처리중 -> 반려
+	 */
+	ComplaintActionResult rejectByOfficer(Long complaintId, Long officerId, String reason) throws Exception;
+
+	/**
+	 * 관리자의 반려 (BR-03): 아직 배정되지 않은 접수 민원을 사유와 함께 반려한다.
+	 * 접수 -> 반려
+	 */
+	ComplaintActionResult rejectByAdmin(Long complaintId, Long adminId, String reason) throws Exception;
+
+	/**
 	 * 공통코드 목록을 조회한다. (사용 중인 코드만, 정렬 순서대로)
 	 * @param groupCode - 코드 그룹 (예: COMPLAINT_CATEGORY)
 	 * @return 코드 목록

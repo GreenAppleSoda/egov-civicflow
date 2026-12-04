@@ -45,6 +45,20 @@ public interface ComplaintMapper {
 	/** 사용 중인 담당자 계정이면 1, 아니면 0 */
 	int countActiveOfficer(@Param("userId") Long userId) throws Exception;
 
+	/**
+	 * 현재 상태가 fromStatus일 때만 toStatus로 바꾼다. officerId가 있으면 그 담당자의 민원일 때만 바꾼다.
+	 * 바뀐 행이 없으면 0 (그 사이 상태가 바뀜)
+	 */
+	int updateComplaintStatus(@Param("complaintId") Long complaintId, @Param("fromStatus") String fromStatus,
+			@Param("toStatus") String toStatus, @Param("officerId") Long officerId) throws Exception;
+
+	/** updateComplaintStatus와 같고, 종결 일시(closed_at)도 함께 기록한다. (완료, 반려) */
+	int updateComplaintClose(@Param("complaintId") Long complaintId, @Param("fromStatus") String fromStatus,
+			@Param("toStatus") String toStatus, @Param("officerId") Long officerId) throws Exception;
+
+	int insertComplaintAnswer(@Param("complaintId") Long complaintId, @Param("officerId") Long officerId,
+			@Param("content") String content) throws Exception;
+
 	/** 접수 상태인 민원을 배정 상태로 바꾸며 담당자를 지정한다. 바뀐 행이 없으면 0 (그 사이 상태가 바뀜) */
 	int updateComplaintAssign(@Param("complaintId") Long complaintId, @Param("officerId") Long officerId) throws Exception;
 

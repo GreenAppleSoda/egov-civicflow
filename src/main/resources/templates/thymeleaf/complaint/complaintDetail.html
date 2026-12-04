@@ -80,7 +80,7 @@
 		</div>
 
 		<!-- 담당자 배정 / 재배정: 관리자만, 접수 또는 배정 상태일 때만 보인다. (서버에서도 같은 조건으로 막는다.) -->
-		<div th:if="${loginUser != null and loginUser.role == 'ADMIN' and officerList != null}">
+		<div th:if="${actions != null and actions.canAssign}">
 			<h3 class="section-title" th:text="${complaint.status == 'RECEIVED'} ? '담당자 배정' : '담당자 재배정'">담당자 배정</h3>
 
 			<p class="muted" th:if="${#lists.isEmpty(officerList)}">배정할 수 있는 다른 담당자가 없습니다.</p>
@@ -88,12 +88,7 @@
 			<form th:unless="${#lists.isEmpty(officerList)}" th:action="@{/admin/complaint/assign.do}" method="post"
 				onsubmit="return confirm(this.dataset.confirm);"
 				th:attr="data-confirm=${complaint.status == 'RECEIVED'} ? '이 담당자에게 배정하시겠습니까?' : '담당자를 변경하시겠습니까?'">
-				<input type="hidden" name="complaintId" th:value="${complaint.complaintId}">
-				<!-- 처리 후 상세로 돌아와도 '목록으로' 버튼이 같은 검색 조건과 페이지로 돌아가도록 이어서 보낸다. -->
-				<input type="hidden" name="pageIndex" th:value="${searchVO.pageIndex}">
-				<input type="hidden" name="searchStatus" th:value="${searchVO.searchStatus}">
-				<input type="hidden" name="searchCategory" th:value="${searchVO.searchCategory}">
-				<input type="hidden" name="searchKeyword" th:value="${searchVO.searchKeyword}">
+				<th:block th:replace="~{common/actionCtx :: ctx}"></th:block>
 
 				<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
 					<select name="officerId" class="krds-form-select" title="담당자" required style="min-width: 200px;">
@@ -102,6 +97,43 @@
 					</select>
 					<input type="text" name="memo" class="krds-input" maxlength="500" placeholder="메모 (선택, 처리 이력에 남습니다)" style="flex: 1; min-width: 240px;">
 					<button type="submit" class="krds-btn medium" th:text="${complaint.status == 'RECEIVED'} ? '배정' : '재배정'">배정</button>
+				</div>
+			</form>
+		</div>
+
+		<!-- 처리: 담당자는 처리 시작, 답변 등록·완료, 반려. 관리자는 접수 상태의 민원 반려.
+		     어떤 항목이 보이는지는 역할과 상태로 정해지고(actions), 서버도 같은 조건으로 다시 확인한다. -->
+		<div th:if="${actions != null and (actions.canStart or actions.canComplete or actions.canRejectByOfficer or actions.canRejectByAdmin)}">
+			<h3 class="section-title">처리</h3>
+
+			<!-- 처리 시작 (배정 -> 처리중) -->
+			<form th:if="${actions.canStart}" th:action="@{/officer/complaint/start.do}" method="post"
+				onsubmit="return confirm('처리를 시작하시겠습니까?');" style="margin-bottom: 20px;">
+				<th:block th:replace="~{common/actionCtx :: ctx}"></th:block>
+				<button type="submit" class="krds-btn medium">처리 시작</button>
+			</form>
+
+			<!-- 답변 등록과 완료 (처리중 -> 완료). 답변이 없으면 완료할 수 없다. -->
+			<form th:if="${actions.canComplete}" th:action="@{/officer/complaint/complete.do}" method="post"
+				onsubmit="return confirm('답변을 등록하고 처리를 완료하시겠습니까? 완료한 뒤에는 수정할 수 없습니다.');" style="margin-bottom: 20px;">
+				<th:block th:replace="~{common/actionCtx :: ctx}"></th:block>
+				<label for="answer" style="display: block; margin-bottom: 6px;">답변 내용 <span style="color: #d32f2f;">*</span></label>
+				<textarea id="answer" name="answer" class="krds-input" rows="8" maxlength="4000" required
+					placeholder="민원인에게 전달할 답변을 입력하세요."></textarea>
+				<div style="margin-top: 8px;">
+					<button type="submit" class="krds-btn medium">답변 등록 및 완료</button>
+				</div>
+			</form>
+
+			<!-- 반려. 사유가 없으면 반려할 수 없다. 접수 상태는 관리자가, 배정·처리중 상태는 담당자가 반려한다. -->
+			<form th:if="${actions.canRejectByOfficer or actions.canRejectByAdmin}"
+				th:action="${actions.canRejectByAdmin} ? @{/admin/complaint/reject.do} : @{/officer/complaint/reject.do}" method="post"
+				onsubmit="return confirm('이 민원을 반려하시겠습니까? 반려한 뒤에는 되돌릴 수 없습니다.');">
+				<th:block th:replace="~{common/actionCtx :: ctx}"></th:block>
+				<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
+					<input type="text" name="reason" class="krds-input" maxlength="500" required
+						placeholder="반려 사유 (필수, 처리 이력에 남습니다)" style="flex: 1; min-width: 240px;">
+					<button type="submit" class="krds-btn medium danger">반려</button>
 				</div>
 			</form>
 		</div>
