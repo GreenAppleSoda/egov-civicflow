@@ -138,6 +138,21 @@
 			</form>
 		</div>
 
+		<!-- 내 민원 관리: 민원인이 접수 상태의 본인 민원을 수정하거나 취소한다. (BR-05) 서버도 같은 조건으로 다시 확인한다. -->
+		<div th:if="${actions != null and (actions.canModify or actions.canCancel)}">
+			<h3 class="section-title">내 민원 관리</h3>
+			<p class="muted">접수 상태에서만 수정하거나 취소할 수 있습니다. 담당자가 배정된 뒤에는 변경할 수 없습니다.</p>
+			<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
+				<a class="krds-btn medium secondary" th:if="${actions.canModify}"
+					th:href="@{/citizen/complaint/modify.do(complaintId=${complaint.complaintId}, pageIndex=${searchVO.pageIndex}, searchStatus=${searchVO.searchStatus}, searchCategory=${searchVO.searchCategory}, searchKeyword=${searchVO.searchKeyword})}">민원 수정</a>
+				<form th:if="${actions.canCancel}" th:action="@{/citizen/complaint/cancel.do}" method="post"
+					onsubmit="return confirm('이 민원을 취소하시겠습니까? 취소한 뒤에는 되돌릴 수 없습니다.');" style="margin: 0;">
+					<th:block th:replace="~{common/actionCtx :: ctx}"></th:block>
+					<button type="submit" class="krds-btn medium danger">민원 취소</button>
+				</form>
+			</div>
+		</div>
+
 		<!-- 처리 이력 -->
 		<h3 class="section-title">처리 이력</h3>
 		<div class="krds-table-wrap">

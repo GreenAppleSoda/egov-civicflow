@@ -59,6 +59,13 @@ public interface ComplaintMapper {
 	int insertComplaintAnswer(@Param("complaintId") Long complaintId, @Param("officerId") Long officerId,
 			@Param("content") String content) throws Exception;
 
+	/** 본인이 등록한 접수 상태의 민원 내용을 바꾼다. 바뀐 행이 없으면 0 (그 사이 상태가 바뀜) */
+	int updateComplaintContent(@Param("complaintId") Long complaintId, @Param("requesterId") Long requesterId,
+			@Param("categoryCode") String categoryCode, @Param("title") String title, @Param("content") String content) throws Exception;
+
+	/** 본인이 등록한 접수 상태의 민원을 취소로 바꾸고 종결 일시를 기록한다. 바뀐 행이 없으면 0 */
+	int updateComplaintCancel(@Param("complaintId") Long complaintId, @Param("requesterId") Long requesterId) throws Exception;
+
 	/** 접수 상태인 민원을 배정 상태로 바꾸며 담당자를 지정한다. 바뀐 행이 없으면 0 (그 사이 상태가 바뀜) */
 	int updateComplaintAssign(@Param("complaintId") Long complaintId, @Param("officerId") Long officerId) throws Exception;
 

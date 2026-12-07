@@ -12,7 +12,10 @@ public enum ComplaintActionResult {
 	/** 지금 상태에서는 할 수 없는 처리이거나, 처리 도중에 다른 사람이 먼저 상태를 바꿨다. */
 	INVALID_STATE,
 
-	/** 답변이나 반려 사유가 비어 있거나 너무 길다. */
-	INVALID_INPUT
+	/** 답변이나 반려 사유, 수정할 내용이 비어 있거나 너무 길다. (분류가 사용할 수 없는 값인 경우 포함) */
+	INVALID_INPUT,
+
+	/** 수정할 내용이 현재 내용과 같아서 저장하지 않았다. */
+	NO_CHANGE
 
 }

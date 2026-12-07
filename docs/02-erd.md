@@ -3,8 +3,8 @@
 | 항목 | 내용 |
 |---|---|
 | 프로젝트 | eGov-CivicFlow (민원 접수·처리 시스템) |
-| 기준 문서 | [01-requirements-spec.md](01-requirements-spec.md) v0.3 |
-| 문서 버전 | v0.1 |
+| 기준 문서 | [01-requirements-spec.md](01-requirements-spec.md) v0.4 |
+| 문서 버전 | v0.2 |
 | 작성일 | 2026-11-22 |
 | DB | MariaDB (InnoDB, utf8mb4) |
 | DDL | `schema.sql` (테이블 생성), `seed.sql` (샘플 데이터) |
@@ -129,6 +129,8 @@ erDiagram
 - 최초 등록은 `from_status = NULL`, `to_status = RECEIVED`로 기록한다.
 - 배정은 `RECEIVED → ASSIGNED`이며 `officer_id`에 담당자를 기록한다.
 - **재배정은 `from_status = to_status = ASSIGNED`이면서 `officer_id`가 새 담당자인 행**으로 기록한다. 민원(`complaint`)의 `status`는 그대로 두고 `officer_id`만 바꾼다.
+- **수정**은 `from_status = to_status = RECEIVED`인 행으로 기록한다. 민원의 상태, 접수 일시, 처리 기한은 바꾸지 않고 분류, 제목, 내용만 바꾸며, 처리자(`actor_id`)는 수정한 민원인이고 `officer_id`는 비어 있다. (BR-10)
+- **취소**는 `RECEIVED → CANCELED`로 기록하고 민원의 종결 일시(`closed_at`)를 함께 기록한다. 완료, 반려, 취소 같은 종결 상태에서는 `closed_at`이 있고 진행 중인 민원은 `closed_at`이 비어 있다.
 - 상태 변경과 이력 추가는 한 트랜잭션으로 처리한다.
 
 ### 2.3 공통코드와 통계
@@ -163,6 +165,7 @@ erDiagram
 | FR-C-01, FR-A-01 | users |
 | FR-C-02 ~ 05, FR-A-03 | complaint, attach_file |
 | FR-O-01 ~ 04, FR-A-04 | complaint, complaint_history, complaint_answer |
+| FR-C-05, BR-10 | complaint, complaint_history |
 | FR-A-02 | code |
 | FR-A-05, BT-01 | stat_daily, complaint |
 | FR-C-06, FR-A-06 | notice |
@@ -176,3 +179,4 @@ erDiagram
 | 버전 | 날짜 | 내용 |
 |---|---|---|
 | v0.1 | 2026-11-22 | 초안 작성 |
+| v0.2 | 2026-12-05 | 수정·취소 이력 규칙(BR-10), 종결 일시 규칙 추가 |

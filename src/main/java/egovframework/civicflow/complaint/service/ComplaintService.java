@@ -104,6 +104,19 @@ public interface ComplaintService {
 	ComplaintActionResult rejectByAdmin(Long complaintId, Long adminId, String reason) throws Exception;
 
 	/**
+	 * 민원 취소 (FR-C-05, BR-05): 본인이 등록한 접수 상태의 민원을 취소로 종결한다. 종결 일시가 기록된다.
+	 * 접수 -> 취소
+	 */
+	ComplaintActionResult cancelComplaint(Long complaintId, Long requesterId) throws Exception;
+
+	/**
+	 * 민원 내용 수정 (FR-C-05, BR-05, BR-10): 본인이 등록한 접수 상태의 민원의 분류, 제목, 내용을 고친다.
+	 * 상태는 그대로이고, 수정했다는 사실은 처리 이력(접수 -> 접수)에 남긴다.
+	 * 현재 내용과 같으면 저장하지 않고 NO_CHANGE를 돌려준다.
+	 */
+	ComplaintActionResult modifyComplaint(ComplaintModifyVO vo) throws Exception;
+
+	/**
 	 * 공통코드 목록을 조회한다. (사용 중인 코드만, 정렬 순서대로)
 	 * @param groupCode - 코드 그룹 (예: COMPLAINT_CATEGORY)
 	 * @return 코드 목록

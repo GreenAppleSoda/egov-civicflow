@@ -57,6 +57,8 @@ public class EgovConfigSecurity {
 				.requestMatchers("/admin/**").hasRole("ADMIN")
 				// 처리 기능(/officer/**)은 담당자만. 처리 시작, 답변·완료, 반려가 여기에 속한다.
 				.requestMatchers("/officer/**").hasRole("OFFICER")
+				// 민원인 기능(/citizen/**)은 민원인만. 접수 상태 민원의 수정과 취소가 여기에 속한다.
+				.requestMatchers("/citizen/**").hasRole("CITIZEN")
 				// 민원 등록은 민원인만 (BR-02). 화면에서 버튼을 숨기는 것과 별개로 서버가 직접 막는다.
 				.requestMatchers("/complaint/register.do").hasRole("CITIZEN")
 				// 나머지는 로그인 필요 (조회 범위는 컨트롤러와 SQL에서 역할별로 제한한다)

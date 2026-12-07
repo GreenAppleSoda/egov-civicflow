@@ -1,6 +1,7 @@
 package egovframework.civicflow.complaint.service.impl;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
 import org.springframework.stereotype.Service;
@@ -12,6 +13,7 @@ import egovframework.civicflow.complaint.service.ComplaintAnswerVO;
 import egovframework.civicflow.complaint.service.ComplaintAssignResult;
 import egovframework.civicflow.complaint.service.ComplaintDetailVO;
 import egovframework.civicflow.complaint.service.ComplaintHistoryVO;
+import egovframework.civicflow.complaint.service.ComplaintModifyVO;
 import egovframework.civicflow.complaint.service.ComplaintRegisterVO;
 import egovframework.civicflow.complaint.service.ComplaintScope;
 import egovframework.civicflow.complaint.service.ComplaintSearchVO;
@@ -205,6 +207,66 @@ public class ComplaintServiceImpl extends EgovAbstractServiceImpl implements Com
 		}
 		saveHistory(complaintId, "RECEIVED", "REJECTED", adminId, null, cleaned);
 		return ComplaintActionResult.DONE;
+	}
+
+	/**
+	 * 민원 취소. 본인이 등록한 민원만 조회되도록 등록자 범위로 읽어서, 없는 민원과 남의 민원을 구분하지 않고 NOT_FOUND로 돌려준다.
+	 * 변경 SQL에도 등록자와 접수 상태 조건이 들어 있어서, 읽은 뒤 담당자가 배정되는 등 상태가 바뀌었다면 취소되지 않는다.
+	 */
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public ComplaintActionResult cancelComplaint(Long complaintId, Long requesterId) throws Exception {
+		ComplaintDetailVO complaint = complaintMapper.selectComplaint(complaintId, requesterId, null);
+		if (complaint == null) {
+			return ComplaintActionResult.NOT_FOUND;
+		}
+		if (!"RECEIVED".equals(complaint.getStatus())) {
+			return ComplaintActionResult.INVALID_STATE;
+		}
+		if (complaintMapper.updateComplaintCancel(complaintId, requesterId) != 1) {
+			return ComplaintActionResult.INVALID_STATE;
+		}
+		saveHistory(complaintId, "RECEIVED", "CANCELED", requesterId, null, "민원인 취소");
+		return ComplaintActionResult.DONE;
+	}
+
+	/**
+	 * 민원 내용 수정. 입력 검증, 상태 확인, 변경 여부 확인을 모두 통과한 뒤에만 저장한다.
+	 * 수정과 이력 저장은 한 트랜잭션이다.
+	 */
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public ComplaintActionResult modifyComplaint(ComplaintModifyVO vo) throws Exception {
+		ComplaintDetailVO complaint = complaintMapper.selectComplaint(vo.getComplaintId(), vo.getRequesterId(), null);
+		if (complaint == null) {
+			return ComplaintActionResult.NOT_FOUND;
+		}
+		if (!"RECEIVED".equals(complaint.getStatus())) {
+			return ComplaintActionResult.INVALID_STATE;
+		}
+
+		String title = cleanText(vo.getTitle(), 200);
+		String content = cleanText(vo.getContent(), 4000);
+		if (title == null || content == null || vo.getCategoryCode() == null || !isActiveCategory(vo.getCategoryCode())) {
+			return ComplaintActionResult.INVALID_INPUT;
+		}
+
+		// 줄바꿈 표기(\r\n, \n)만 다른 경우는 같은 내용으로 본다.
+		if (vo.getCategoryCode().equals(complaint.getCategoryCode())
+				&& title.equals(complaint.getTitle())
+				&& Objects.equals(normalizeLineBreak(content), normalizeLineBreak(complaint.getContent()))) {
+			return ComplaintActionResult.NO_CHANGE;
+		}
+
+		if (complaintMapper.updateComplaintContent(vo.getComplaintId(), vo.getRequesterId(), vo.getCategoryCode(), title, content) != 1) {
+			return ComplaintActionResult.INVALID_STATE;
+		}
+		saveHistory(vo.getComplaintId(), "RECEIVED", "RECEIVED", vo.getRequesterId(), null, "민원 내용 수정");
+		return ComplaintActionResult.DONE;
+	}
+
+	private String normalizeLineBreak(String value) {
+		return value == null ? null : value.replace("\r\n", "\n");
 	}
 
 	/** 앞뒤 공백을 지운 문자열을 돌려준다. 비어 있거나 최대 길이를 넘으면 null (입력 오류) */

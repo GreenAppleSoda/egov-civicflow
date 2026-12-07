@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+	<title>민원 수정</title>
+
+	<link rel="stylesheet" type="text/css" th:href="@{/css/component/output.css}"/>
+	<link rel="stylesheet" type="text/css" th:href="@{/css/egovframe.css}"/>
+	<style>
+		.required { color: #d32f2f; }
+		.field-error { color: #d32f2f; margin-top: 6px; font-size: 0.9rem; }
+		.char-count { text-align: right; color: #6b7280; font-size: 0.9rem; margin-top: 4px; }
+	</style>
+
+	<script th:inline="javascript">
+		var submitted = false;
+
+		// 확인 후 제출하고, 제출한 뒤에는 다시 제출되지 않게 막는다.
+		function complaintModifySubmit(form) {
+			if (submitted) {
+				return false;
+			}
+			if (!confirm('민원 내용을 수정하시겠습니까?')) {
+				return false;
+			}
+			submitted = true;
+			return true;
+		}
+
+		function updateCount(id, max) {
+			var el = document.getElementById(id);
+			document.getElementById(id + 'Count').textContent = el.value.length + ' / ' + max;
+		}
+
+		window.addEventListener('DOMContentLoaded', function () {
+			updateCount('title', 200);
+			updateCount('content', 4000);
+		});
+	</script>
+</head>
+
+<body>
+<div id="container" class="inner">
+
+	<!-- 로그인한 사용자 표시줄 (이름, 역할, 로그아웃) -->
+	<div th:replace="~{common/header :: userbar}"></div>
+
+	<h2 class="heading-large">민원 수정</h2>
+	<p style="color: #6b7280;">접수 상태에서만 수정할 수 있고, 수정한 사실은 처리 이력에 남습니다.</p>
+
+	<form th:action="@{/citizen/complaint/modify.do}" th:object="${modifyVO}" method="post"
+		onsubmit="return complaintModifySubmit(this);">
+
+		<!-- 민원 번호와, 저장 후 상세의 '목록으로'가 같은 검색 조건으로 돌아가도록 목록의 검색 조건을 함께 보낸다. -->
+		<input type="hidden" name="complaintId" th:value="${modifyVO.complaintId}">
+		<input type="hidden" name="pageIndex" th:value="${searchVO.pageIndex}">
+		<input type="hidden" name="searchStatus" th:value="${searchVO.searchStatus}">
+		<input type="hidden" name="searchCategory" th:value="${searchVO.searchCategory}">
+		<input type="hidden" name="searchKeyword" th:value="${searchVO.searchKeyword}">
+
+		<div class="conts-wrap">
+			<div class="fieldset input-form">
+
+				<div class="form-group">
+					<div class="form-tit">
+						<label for="categoryCode">분류 <span class="required">*</span></label>
+					</div>
+					<div class="form-conts">
+						<select class="krds-form-select" th:field="*{categoryCode}">
+							<option value="">분류를 선택하세요</option>
+							<option th:each="c : ${categoryList}" th:value="${c.code}" th:text="${c.codeName}"></option>
+						</select>
+						<p class="field-error" th:if="${#fields.hasErrors('categoryCode')}" th:errors="*{categoryCode}"></p>
+					</div>
+				</div>
+
+				<div class="form-group">
+					<div class="form-tit">
+						<label for="title">제목 <span class="required">*</span></label>
+					</div>
+					<div class="form-conts">
+						<input type="text" class="krds-input" maxlength="200" placeholder="민원 제목을 입력하세요." th:field="*{title}"
+							oninput="updateCount('title', 200)">
+						<div class="char-count" id="titleCount">0 / 200</div>
+						<p class="field-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></p>
+					</div>
+				</div>
+
+				<div class="form-group">
+					<div class="form-tit">
+						<label for="content">내용 <span class="required">*</span></label>
+					</div>
+					<div class="form-conts">
+						<textarea class="krds-input" rows="10" maxlength="4000" placeholder="민원 내용을 자세히 입력하세요." th:field="*{content}"
+							oninput="updateCount('content', 4000)"></textarea>
+						<div class="char-count" id="contentCount">0 / 4000</div>
+						<p class="field-error" th:if="${#fields.hasErrors('content')}" th:errors="*{content}"></p>
+					</div>
+				</div>
+
+			</div>
+
+			<div class="page-btn-wrap">
+				<div class="btn-wrap">
+					<!-- 수정하지 않고 상세로 돌아간다. -->
+					<a class="krds-btn medium secondary"
+						th:href="@{/complaint/detail.do(complaintId=${modifyVO.complaintId}, pageIndex=${searchVO.pageIndex}, searchStatus=${searchVO.searchStatus}, searchCategory=${searchVO.searchCategory}, searchKeyword=${searchVO.searchKeyword})}">취소</a>
+				</div>
+				<div class="btn-wrap">
+					<button type="submit" class="krds-btn medium">수정</button>
+				</div>
+			</div>
+		</div>
+
+	</form>
+
+</div>
+</body>
+</html>

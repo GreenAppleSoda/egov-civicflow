@@ -22,6 +22,7 @@ import egovframework.civicflow.complaint.service.ComplaintActionResult;
 import egovframework.civicflow.complaint.service.ComplaintActions;
 import egovframework.civicflow.complaint.service.ComplaintAssignResult;
 import egovframework.civicflow.complaint.service.ComplaintDetailVO;
+import egovframework.civicflow.complaint.service.ComplaintModifyVO;
 import egovframework.civicflow.complaint.service.ComplaintRegisterVO;
 import egovframework.civicflow.complaint.service.ComplaintScope;
 import egovframework.civicflow.complaint.service.ComplaintSearchVO;
@@ -261,6 +262,131 @@ public class ComplaintController {
 		return handleAction(loginUser, "ADMIN", complaintIdParam, searchVO, bindingResult, model, response, redirectAttributes,
 				id -> complaintService.rejectByAdmin(id, loginUser.getUserId(), reason),
 				"민원을 반려했습니다.", "반려 사유를 입력해 주세요. (500자 이내)");
+	}
+
+	/** 민원 취소 (FR-C-05, BR-05). 민원인이 본인의 접수 상태 민원만 취소할 수 있다. */
+	@PostMapping("/citizen/complaint/cancel.do")
+	public String cancel(@AuthenticationPrincipal CivicUserDetails loginUser,
+			@RequestParam(name = "complaintId", required = false) String complaintIdParam,
+			@ModelAttribute("searchVO") ComplaintSearchVO searchVO,
+			BindingResult bindingResult, ModelMap model, HttpServletResponse response,
+			RedirectAttributes redirectAttributes) throws Exception {
+		return handleAction(loginUser, "CITIZEN", complaintIdParam, searchVO, bindingResult, model, response, redirectAttributes,
+				id -> complaintService.cancelComplaint(id, loginUser.getUserId()),
+				"민원을 취소했습니다.", null);
+	}
+
+	/**
+	 * 민원 수정 화면 (FR-C-05). 본인이 등록한 접수 상태의 민원만 열 수 있다.
+	 * 다른 사람의 민원이거나 없는 번호이면 '찾을 수 없음'(404), 접수 상태가 아니면 상세로 돌려보내 안내한다. (BR-05)
+	 */
+	@GetMapping("/citizen/complaint/modify.do")
+	public String modifyView(@AuthenticationPrincipal CivicUserDetails loginUser,
+			@RequestParam(name = "complaintId", required = false) String complaintIdParam,
+			@ModelAttribute("searchVO") ComplaintSearchVO searchVO,
+			BindingResult bindingResult, ModelMap model, HttpServletResponse response,
+			RedirectAttributes redirectAttributes) throws Exception {
+
+		if (!"CITIZEN".equals(loginUser.getRole())) {
+			return forbidden(model, response);
+		}
+		if (bindingResult.hasErrors()) {
+			searchVO = new ComplaintSearchVO();
+			model.addAttribute("searchVO", searchVO);
+		}
+
+		Long complaintId = toLong(complaintIdParam);
+		ComplaintScope scope = ComplaintAccessPolicy.scopeOf(loginUser.getRole(), loginUser.getUserId());
+		ComplaintDetailVO complaint = (complaintId == null) ? null : complaintService.selectComplaint(complaintId, scope);
+		if (complaint == null) {
+			return notFound(model, response);
+		}
+
+		if (!"RECEIVED".equals(complaint.getStatus())) {
+			addSearchContext(redirectAttributes, searchVO, complaintId);
+			redirectAttributes.addFlashAttribute("errorMessage", MODIFY_STATE_MESSAGE);
+			return "redirect:/complaint/detail.do";
+		}
+
+		ComplaintModifyVO modifyVO = new ComplaintModifyVO();
+		modifyVO.setComplaintId(complaint.getComplaintId());
+		modifyVO.setCategoryCode(complaint.getCategoryCode());
+		modifyVO.setTitle(complaint.getTitle());
+		modifyVO.setContent(complaint.getContent());
+
+		model.addAttribute("modifyVO", modifyVO);
+		model.addAttribute("categoryList", complaintService.selectCodeList("COMPLAINT_CATEGORY"));
+		return "complaint/complaintModify";
+	}
+
+	/**
+	 * 민원 내용을 수정한다. 등록과 같은 검증을 하고, 입력 오류가 있으면 입력한 값을 유지한 채 수정 화면을 다시 보여 준다.
+	 * 성공하면 상세로 이동(redirect)한다. (새로고침해도 다시 저장되지 않는다.)
+	 */
+	@PostMapping("/citizen/complaint/modify.do")
+	public String modify(@AuthenticationPrincipal CivicUserDetails loginUser,
+			@RequestParam(name = "complaintId", required = false) String complaintIdParam,
+			@Valid @ModelAttribute("modifyVO") ComplaintModifyVO modifyVO, BindingResult bindingResult,
+			@ModelAttribute("searchVO") ComplaintSearchVO searchVO, BindingResult searchBindingResult,
+			ModelMap model, HttpServletResponse response, RedirectAttributes redirectAttributes) throws Exception {
+
+		if (!"CITIZEN".equals(loginUser.getRole())) {
+			return forbidden(model, response);
+		}
+		if (searchBindingResult.hasErrors()) {
+			searchVO = new ComplaintSearchVO();
+			model.addAttribute("searchVO", searchVO);
+		}
+
+		Long complaintId = toLong(complaintIdParam);
+		if (complaintId == null) {
+			return notFound(model, response);
+		}
+		// 민원 번호와 수정자는 요청 값으로 자동 바인딩하지 않으므로 서버가 직접 정한다.
+		modifyVO.setComplaintId(complaintId);
+		modifyVO.setRequesterId(loginUser.getUserId());
+
+		// 분류는 화면의 선택 목록에서 고르지만 요청은 조작될 수 있으므로, 실제 사용 중인 코드인지 서버에서 확인한다.
+		if (!bindingResult.hasFieldErrors("categoryCode") && !complaintService.isActiveCategory(modifyVO.getCategoryCode())) {
+			bindingResult.rejectValue("categoryCode", "invalid", "분류를 선택해 주세요.");
+		}
+		if (bindingResult.hasErrors()) {
+			model.addAttribute("categoryList", complaintService.selectCodeList("COMPLAINT_CATEGORY"));
+			return "complaint/complaintModify";
+		}
+
+		ComplaintActionResult result = complaintService.modifyComplaint(modifyVO);
+		if (result == ComplaintActionResult.NOT_FOUND) {
+			return notFound(model, response);
+		}
+
+		addSearchContext(redirectAttributes, searchVO, complaintId);
+		switch (result) {
+			case DONE:
+				redirectAttributes.addFlashAttribute("message", "민원을 수정했습니다.");
+				break;
+			case NO_CHANGE:
+				redirectAttributes.addFlashAttribute("message", "변경된 내용이 없습니다.");
+				break;
+			case INVALID_INPUT:
+				redirectAttributes.addFlashAttribute("errorMessage", "입력한 내용을 확인해 주세요.");
+				break;
+			case INVALID_STATE:
+			default:
+				redirectAttributes.addFlashAttribute("errorMessage", MODIFY_STATE_MESSAGE);
+				break;
+		}
+		return "redirect:/complaint/detail.do";
+	}
+
+	private static final String MODIFY_STATE_MESSAGE =
+			"접수 상태의 민원만 수정할 수 있습니다. 이미 담당자가 배정되었거나 처리가 진행되었을 수 있습니다.";
+
+	private String forbidden(ModelMap model, HttpServletResponse response) {
+		response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+		model.addAttribute("errorTitle", "접근할 수 없습니다");
+		model.addAttribute("errorMessage", "이 작업을 할 수 있는 권한이 없습니다.");
+		return "common/error";
 	}
 
 	/** 서비스의 처리 한 번을 나타낸다. (민원 번호를 받아 결과를 돌려준다.) */

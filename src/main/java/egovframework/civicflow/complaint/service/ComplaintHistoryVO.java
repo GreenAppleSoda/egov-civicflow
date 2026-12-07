@@ -38,15 +38,23 @@ public class ComplaintHistoryVO implements Serializable {
 	/** 처리 일시 (yyyy-MM-dd HH:mm) */
 	private String createdDateTime;
 
-	/** 재배정 여부: 이전 상태와 이후 상태가 같으면 상태는 그대로이고 담당자만 바뀐 행이다 (BR-09). */
+	/** 재배정 여부: 배정 -> 배정이면 상태는 그대로이고 담당자만 바뀐 행이다 (BR-09). */
 	public boolean isReassign() {
-		return fromStatus != null && fromStatus.equals(toStatus);
+		return "ASSIGNED".equals(fromStatus) && "ASSIGNED".equals(toStatus);
+	}
+
+	/** 수정 여부: 접수 -> 접수이면 상태는 그대로이고 민원인이 내용을 고친 행이다 (BR-10). */
+	public boolean isModify() {
+		return "RECEIVED".equals(fromStatus) && "RECEIVED".equals(toStatus);
 	}
 
 	/** 화면에 보여 줄 처리 내용 (예: "접수 → 배정 (담당: 김담당)", "재배정 → 이담당") */
 	public String getChangeText() {
 		if (isReassign()) {
 			return "재배정" + (officerName != null ? " → " + officerName : "");
+		}
+		if (isModify()) {
+			return "민원 내용 수정";
 		}
 		if (fromStatus == null) {
 			return nameOf(toStatusName, toStatus);
