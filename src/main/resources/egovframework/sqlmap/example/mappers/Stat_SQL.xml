@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="egovframework.civicflow.stat.service.impl.StatMapper">
+
+	<resultMap id="statDaily" type="egovframework.civicflow.stat.service.StatDailyVO">
+		<result property="statDate" column="stat_date_text"/>
+		<result property="receivedCnt" column="received_cnt"/>
+		<result property="completedCnt" column="completed_cnt"/>
+		<result property="rejectedCnt" column="rejected_cnt"/>
+		<result property="canceledCnt" column="canceled_cnt"/>
+	</resultMap>
+
+	<resultMap id="statCategory" type="egovframework.civicflow.stat.service.StatCategoryVO">
+		<result property="categoryCode" column="category_code"/>
+		<result property="categoryName" column="category_name"/>
+		<result property="receivedCnt" column="received_cnt"/>
+		<result property="completedCnt" column="completed_cnt"/>
+		<result property="rejectedCnt" column="rejected_cnt"/>
+		<result property="canceledCnt" column="canceled_cnt"/>
+	</resultMap>
+
+	<resultMap id="statStatus" type="egovframework.civicflow.stat.service.StatStatusVO">
+		<result property="status" column="status"/>
+		<result property="statusName" column="status_name"/>
+		<result property="cnt" column="cnt"/>
+	</resultMap>
+
+	<!-- 일별 집계 1단계: 그 날짜의 집계를 지운다. (2, 3단계와 한 트랜잭션) -->
+	<delete id="deleteStatDaily">
+		DELETE FROM stat_daily
+		 WHERE stat_date = #{statDate}
+	</delete>
+
+	<!--
+		일별 집계 2단계: 그 날짜의 건수를 분류별로 세어 저장한다. (BT-01)
+		- 접수: 그날 등록된 민원 (created_at)
+		- 완료, 반려, 취소: 그날 종결된 민원 (closed_at). 종결 상태는 바뀌지 않으므로 종결 일시가 곧 그 상태가 된 날이다.
+		네 가지를 UNION ALL로 한 줄씩 펼친 뒤 분류별로 더한다.
+	-->
+	<insert id="insertStatDaily">
+		INSERT INTO stat_daily
+		     ( stat_date
+		     , category_code
+		     , received_cnt
+		     , completed_cnt
+		     , rejected_cnt
+		     , canceled_cnt )
+		SELECT #{statDate}
+		     , t.category_code
+		     , SUM(t.received_cnt)
+		     , SUM(t.completed_cnt)
+		     , SUM(t.rejected_cnt)
+		     , SUM(t.canceled_cnt)
+		  FROM (
+		        SELECT category_code, 1 AS received_cnt, 0 AS completed_cnt, 0 AS rejected_cnt, 0 AS canceled_cnt
+		          FROM complaint
+		         WHERE created_at &gt;= #{statDate}
+		           AND created_at &lt; DATE_ADD(#{statDate}, INTERVAL 1 DAY)
+		        UNION ALL
+		        SELECT category_code, 0, 1, 0, 0
+		          FROM complaint
+		         WHERE status = 'COMPLETED'
+		           AND closed_at &gt;= #{statDate}
+		           AND closed_at &lt; DATE_ADD(#{statDate}, INTERVAL 1 DAY)
+		        UNION ALL
+		        SELECT category_code, 0, 0, 1, 0
+		          FROM complaint
+		         WHERE status = 'REJECTED'
+		           AND closed_at &gt;= #{statDate}
+		           AND closed_at &lt; DATE_ADD(#{statDate}, INTERVAL 1 DAY)
+		        UNION ALL
+		        SELECT category_code, 0, 0, 0, 1
+		          FROM complaint
+		         WHERE status = 'CANCELED'
+		           AND closed_at &gt;= #{statDate}
+		           AND closed_at &lt; DATE_ADD(#{statDate}, INTERVAL 1 DAY)
+		       ) t
+		 GROUP BY t.category_code
+	</insert>
+
+	<!--
+		일별 집계 3단계: 건수가 없는 날도 사용 중인 분류마다 0건짜리 줄을 만든다. (2단계에서 이미 들어간 분류는 건드리지 않는다.)
+		이 줄이 없으면 접수나 종결이 없는 날은 집계를 실행해도 행이 남지 않아서,
+		일별 표의 날짜가 끊기고 '마지막 집계 일자'가 실제로 집계한 날보다 오래전으로 보인다.
+		건수 컬럼은 기본값 0이다.
+	-->
+	<insert id="insertStatDailyZero">
+		INSERT INTO stat_daily
+		     ( stat_date
+		     , category_code )
+		SELECT #{statDate}
+		     , cd.`code`
+		  FROM `code` cd
+		 WHERE cd.group_code = 'COMPLAINT_CATEGORY'
+		   AND cd.use_yn = 'Y'
+		   AND NOT EXISTS (SELECT 1
+		                     FROM stat_daily s
+		                    WHERE s.stat_date = #{statDate}
+		                      AND s.category_code = cd.`code`)
+	</insert>
+
+	<!--
+		기한 초과 표시 (BT-02): 처리 기한이 어제까지인 진행 중 민원(접수, 배정, 처리중)에 'Y'를 표시한다.
+		이미 표시된 것은 건드리지 않고, updated_at = updated_at 으로 수정 일시가 바뀌지 않게 한다.
+	-->
+	<update id="updateOverdue">
+		UPDATE complaint
+		   SET overdue_yn = 'Y'
+		     , updated_at = updated_at
+		 WHERE overdue_yn = 'N'
+		   AND status IN ('RECEIVED', 'ASSIGNED', 'IN_PROGRESS')
+		   AND due_date &lt; CURDATE()
+	</update>
+
+	<!-- 기간의 일별 합계 (분류를 지정하면 그 분류만). 날짜 내림차순 -->
+	<select id="selectStatDailyList" resultMap="statDaily">
+		SELECT DATE_FORMAT(stat_date, '%Y-%m-%d') AS stat_date_text
+		     , SUM(received_cnt) AS received_cnt
+		     , SUM(completed_cnt) AS completed_cnt
+		     , SUM(rejected_cnt) AS rejected_cnt
+		     , SUM(canceled_cnt) AS canceled_cnt
+		  FROM stat_daily
+		 WHERE stat_date BETWEEN #{startDate} AND #{endDate}
+		<if test="categoryCode != null and categoryCode != ''">
+		   AND category_code = #{categoryCode}
+		</if>
+		 GROUP BY stat_date
+		 ORDER BY stat_date DESC
+	</select>
+
+	<!-- 기간의 분류별 합계. 공통코드를 기준으로 하므로 건수가 없는 분류도 0으로 나온다. -->
+	<select id="selectStatCategoryList" resultMap="statCategory">
+		SELECT cd.`code` AS category_code
+		     , cd.code_name AS category_name
+		     , IFNULL(SUM(s.received_cnt), 0) AS received_cnt
+		     , IFNULL(SUM(s.completed_cnt), 0) AS completed_cnt
+		     , IFNULL(SUM(s.rejected_cnt), 0) AS rejected_cnt
+		     , IFNULL(SUM(s.canceled_cnt), 0) AS canceled_cnt
+		  FROM `code` cd
+		  LEFT JOIN stat_daily s
+		    ON s.category_code = cd.`code`
+		   AND s.stat_date BETWEEN #{startDate} AND #{endDate}
+		 WHERE cd.group_code = 'COMPLAINT_CATEGORY'
+		   AND cd.use_yn = 'Y'
+		<if test="categoryCode != null and categoryCode != ''">
+		   AND cd.`code` = #{categoryCode}
+		</if>
+		 GROUP BY cd.`code`, cd.code_name, cd.sort_order
+		 ORDER BY cd.sort_order, cd.`code`
+	</select>
+
+	<!-- 현재 상태별 건수. 집계 배치와 무관하게 민원 테이블에서 바로 센다. -->
+	<select id="selectStatusCounts" resultMap="statStatus">
+		SELECT st.`code` AS status
+		     , st.code_name AS status_name
+		     , COUNT(c.complaint_id) AS cnt
+		  FROM `code` st
+		  LEFT JOIN complaint c
+		    ON c.status = st.`code`
+		 WHERE st.group_code = 'COMPLAINT_STATUS'
+		   AND st.use_yn = 'Y'
+		 GROUP BY st.`code`, st.code_name, st.sort_order
+		 ORDER BY st.sort_order, st.`code`
+	</select>
+
+	<select id="selectOverdueCount" resultType="int">
+		SELECT COUNT(*)
+		  FROM complaint
+		 WHERE overdue_yn = 'Y'
+		   AND status IN ('RECEIVED', 'ASSIGNED', 'IN_PROGRESS')
+	</select>
+
+	<select id="selectLastStatDate" resultType="string">
+		SELECT DATE_FORMAT(MAX(stat_date), '%Y-%m-%d')
+		  FROM stat_daily
+	</select>
+
+	<select id="selectLastStatTime" resultType="string">
+		SELECT DATE_FORMAT(MAX(created_at), '%Y-%m-%d %H:%i')
+		  FROM stat_daily
+	</select>
+
+</mapper>

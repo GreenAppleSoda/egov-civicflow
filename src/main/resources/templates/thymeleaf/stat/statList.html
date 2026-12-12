@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+	<title>통계</title>
+
+	<link rel="stylesheet" type="text/css" th:href="@{/css/component/output.css}"/>
+	<link rel="stylesheet" type="text/css" th:href="@{/css/egovframe.css}"/>
+	<style>
+		.section-title { margin: 32px 0 12px; font-size: 1.25rem; font-weight: 700; }
+		.muted { color: #6b7280; }
+		.cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+		.card { flex: 1; min-width: 140px; padding: 16px; border: 1px solid #d9dee5; border-radius: 8px; background: #fff; }
+		.card .label { color: #6b7280; font-size: 0.9rem; }
+		.card .value { font-size: 1.6rem; font-weight: 700; margin-top: 4px; }
+		.card.warn .value { color: #d32f2f; }
+		.num { text-align: right; padding-right: 16px; }
+		.filter { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+		.admin-box { margin-top: 12px; padding: 16px; border: 1px dashed #b8c0cc; border-radius: 8px; }
+		progress { width: 100%; height: 14px; }
+	</style>
+</head>
+
+<body>
+<div id="container" class="inner">
+
+	<!-- 로그인한 사용자 표시줄 (메뉴, 이름, 역할, 로그아웃) -->
+	<div th:replace="~{common/header :: userbar}"></div>
+
+	<h2 class="heading-large">통계</h2>
+
+	<!-- 배치 실행 결과 안내 (수동 실행 후 한 번만 보인다.) -->
+	<div th:if="${message != null}" th:text="${message}" role="status"
+		style="margin-bottom: 16px; padding: 12px 16px; border: 1px solid #1a73e8; border-radius: 6px; background: #e8f0fe; color: #174ea6;"></div>
+
+	<!-- ===== 현재 상태 (집계 배치와 무관하게 지금의 민원 테이블에서 바로 센 값) ===== -->
+	<h3 class="section-title">현재 민원 현황</h3>
+	<div class="cards">
+		<div class="card" th:each="s : ${statusCounts}">
+			<div class="label" th:text="${s.statusName}">상태</div>
+			<div class="value" th:text="${s.cnt}">0</div>
+		</div>
+		<div class="card warn">
+			<div class="label">기한 초과 (진행 중)</div>
+			<div class="value" th:text="${overdueCount}">0</div>
+		</div>
+	</div>
+
+	<!-- ===== 기간 조회 ===== -->
+	<h3 class="section-title">기간별 통계</h3>
+	<form th:action="@{/admin/stat/list.do}" method="get" class="filter">
+		<label>기간
+			<input type="date" name="startDate" class="krds-input" th:value="${startDate}">
+		</label>
+		<span>~</span>
+		<input type="date" name="endDate" class="krds-input" th:value="${endDate}" title="끝 날짜">
+		<select name="searchCategory" class="krds-form-select" title="분류">
+			<option value="">전체 분류</option>
+			<option th:each="c : ${categoryList}" th:value="${c.code}" th:text="${c.codeName}"
+				th:selected="${c.code == searchCategory}"></option>
+		</select>
+		<button type="submit" class="krds-btn medium">조회</button>
+	</form>
+	<p class="muted" style="margin-top: 8px;">
+		마지막 집계:
+		<span th:if="${lastStatDate != null}" th:text="|${lastStatDate} 분 (${lastStatTime}에 집계)|">2026-12-06 분</span>
+		<span th:if="${lastStatDate == null}">아직 집계한 적이 없습니다. 아래의 "통계 집계 실행"으로 집계하세요.</span>
+		· 접수는 그날 등록된 민원, 완료·반려·취소는 그날 종결된 민원입니다.
+	</p>
+
+	<!-- 기간 합계 -->
+	<div class="cards">
+		<div class="card"><div class="label">접수</div><div class="value" th:text="${total.receivedCnt}">0</div></div>
+		<div class="card"><div class="label">완료</div><div class="value" th:text="${total.completedCnt}">0</div></div>
+		<div class="card"><div class="label">반려</div><div class="value" th:text="${total.rejectedCnt}">0</div></div>
+		<div class="card"><div class="label">취소</div><div class="value" th:text="${total.canceledCnt}">0</div></div>
+	</div>
+
+	<!-- 분류별 -->
+	<h4 class="section-title" style="font-size: 1.1rem;">분류별</h4>
+	<div class="krds-table-wrap">
+		<table class="tbl col data">
+			<colgroup>
+				<col style="width: 18%;">
+				<col style="width: 10%;">
+				<col style="width: 10%;">
+				<col style="width: 10%;">
+				<col style="width: 10%;">
+				<col style="width: 42%;">
+			</colgroup>
+			<thead>
+				<tr>
+					<th scope="col" class="text-center">분류</th>
+					<th scope="col" class="text-center">접수</th>
+					<th scope="col" class="text-center">완료</th>
+					<th scope="col" class="text-center">반려</th>
+					<th scope="col" class="text-center">취소</th>
+					<th scope="col" class="text-center">접수 비중</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr th:each="c : ${categoryStats}">
+					<td class="text-center" th:text="${c.categoryName}"></td>
+					<td class="num" th:text="${c.receivedCnt}"></td>
+					<td class="num" th:text="${c.completedCnt}"></td>
+					<td class="num" th:text="${c.rejectedCnt}"></td>
+					<td class="num" th:text="${c.canceledCnt}"></td>
+					<td>
+						<progress th:if="${total.receivedCnt > 0}" th:max="${total.receivedCnt}" th:value="${c.receivedCnt}"></progress>
+						<span th:if="${total.receivedCnt == 0}" class="muted">-</span>
+					</td>
+				</tr>
+				<tr th:if="${#lists.isEmpty(categoryStats)}">
+					<td class="text-center" colspan="6">표시할 분류가 없습니다.</td>
+				</tr>
+			</tbody>
+		</table>
+	</div>
+
+	<!-- 일별 -->
+	<h4 class="section-title" style="font-size: 1.1rem;">일별</h4>
+	<div class="krds-table-wrap">
+		<table class="tbl col data">
+			<colgroup>
+				<col style="width: 28%;">
+				<col style="width: 18%;">
+				<col style="width: 18%;">
+				<col style="width: 18%;">
+				<col style="width: 18%;">
+			</colgroup>
+			<thead>
+				<tr>
+					<th scope="col" class="text-center">일자</th>
+					<th scope="col" class="text-center">접수</th>
+					<th scope="col" class="text-center">완료</th>
+					<th scope="col" class="text-center">반려</th>
+					<th scope="col" class="text-center">취소</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr th:each="d : ${dailyList}">
+					<td class="text-center" th:text="${d.statDate}"></td>
+					<td class="num" th:text="${d.receivedCnt}"></td>
+					<td class="num" th:text="${d.completedCnt}"></td>
+					<td class="num" th:text="${d.rejectedCnt}"></td>
+					<td class="num" th:text="${d.canceledCnt}"></td>
+				</tr>
+				<tr th:if="${#lists.isEmpty(dailyList)}">
+					<td class="text-center" colspan="5">이 기간에 집계된 통계가 없습니다. (접수나 종결이 없었거나, 아직 집계하지 않았습니다.)</td>
+				</tr>
+			</tbody>
+			<tfoot th:unless="${#lists.isEmpty(dailyList)}">
+				<tr>
+					<th scope="row" class="text-center" th:text="${total.statDate}">합계</th>
+					<td class="num" th:text="${total.receivedCnt}"></td>
+					<td class="num" th:text="${total.completedCnt}"></td>
+					<td class="num" th:text="${total.rejectedCnt}"></td>
+					<td class="num" th:text="${total.canceledCnt}"></td>
+				</tr>
+			</tfoot>
+		</table>
+	</div>
+
+	<!-- ===== 배치 수동 실행 ===== -->
+	<h3 class="section-title">배치 실행</h3>
+	<p class="muted">두 배치는 매일 새벽에 자동으로 실행됩니다. 처음 사용하거나 바로 확인하고 싶을 때 여기서 직접 실행할 수 있습니다.</p>
+
+	<div class="admin-box">
+		<strong>통계 집계 실행 (BT-01)</strong>
+		<p class="muted" style="margin: 4px 0 12px;">선택한 기간의 일별 통계를 다시 집계합니다. 같은 기간을 여러 번 실행해도 결과는 같습니다. (한 번에 최대 366일)</p>
+		<form th:action="@{/admin/stat/aggregate.do}" method="post" class="filter"
+			onsubmit="return confirm('선택한 기간의 통계를 다시 집계하시겠습니까?');">
+			<input type="date" name="startDate" class="krds-input" th:value="${aggregateStart}" title="시작 날짜">
+			<span>~</span>
+			<input type="date" name="endDate" class="krds-input" th:value="${aggregateEnd}" title="끝 날짜">
+			<button type="submit" class="krds-btn medium">통계 집계 실행</button>
+		</form>
+	</div>
+
+	<div class="admin-box">
+		<strong>기한 초과 표시 실행 (BT-02)</strong>
+		<p class="muted" style="margin: 4px 0 12px;">처리 기한이 지난 진행 중(접수, 배정, 처리중) 민원에 "기한 초과"를 표시합니다.</p>
+		<form th:action="@{/admin/stat/overdue.do}" method="post"
+			onsubmit="return confirm('기한이 지난 진행 중 민원에 기한 초과를 표시하시겠습니까?');">
+			<button type="submit" class="krds-btn medium secondary">기한 초과 표시 실행</button>
+		</form>
+	</div>
+
+</div>
+</body>
+</html>
