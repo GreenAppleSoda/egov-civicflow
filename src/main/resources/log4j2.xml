@@ -3,7 +3,12 @@
 <Configuration>
     <Appenders>
         <Console name="console" target="SYSTEM_OUT">
-            <PatternLayout pattern="%d %5p [%c] %enc{%m}{CRLF}%n" />
+            <!--
+                한글 로그가 터미널에서 깨지지 않도록 출력 문자셋을 '자바가 콘솔에 실제로 쓰는 인코딩'에 맞춘다.
+                - JDK 19 이상: stdout.encoding = 콘솔 인코딩 (Windows 한글 콘솔이면 MS949, 리눅스 서버이면 UTF-8)
+                - 이 값이 없으면(JDK 17 이하 등) UTF-8을 쓴다. (${sys:속성:-기본값} 형식)
+            -->
+            <PatternLayout pattern="%d %5p [%c] %enc{%m}{CRLF}%n" charset="${sys:stdout.encoding:-UTF-8}" />
         </Console>
     </Appenders>
     <Loggers>
