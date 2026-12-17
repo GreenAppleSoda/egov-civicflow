@@ -75,6 +75,18 @@
 						<!-- th:text는 HTML을 이스케이프하므로 입력한 태그가 실행되지 않는다. 줄바꿈은 pre-wrap으로 보여 준다. -->
 						<td colspan="3"><div class="pre-text" th:text="${complaint.content}"></div></td>
 					</tr>
+					<!-- 첨부파일: 민원을 볼 수 있는 사람만 내려받을 수 있고, 서버가 같은 조건으로 다시 확인한다. -->
+					<tr th:if="${attachList != null and not #lists.isEmpty(attachList)}">
+						<th scope="row" class="detail-th">첨부파일</th>
+						<td colspan="3">
+							<ul style="margin: 0; padding-left: 18px;">
+								<li th:each="f : ${attachList}">
+									<a th:href="@{/complaint/file/download.do(fileId=${f.fileId})}" th:text="${f.originalName}"></a>
+									<span class="muted" th:text="|(${f.sizeText})|"></span>
+								</li>
+							</ul>
+						</td>
+					</tr>
 				</tbody>
 			</table>
 		</div>

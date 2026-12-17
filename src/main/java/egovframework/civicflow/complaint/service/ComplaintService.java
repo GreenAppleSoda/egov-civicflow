@@ -2,6 +2,8 @@ package egovframework.civicflow.complaint.service;
 
 import java.util.List;
 
+import egovframework.civicflow.attach.service.UploadedFile;
+
 import egovframework.civicflow.common.CodeVO;
 
 public interface ComplaintService {
@@ -57,6 +59,15 @@ public interface ComplaintService {
 	 * @return 새로 만들어진 민원 ID
 	 */
 	Long insertComplaint(ComplaintRegisterVO vo) throws Exception;
+
+	/**
+	 * 민원을 등록하면서 첨부파일도 저장한다. (FR-C-02, BR-07, BR-08)
+	 * 민원, 최초 이력, 첨부파일 정보 저장이 한 트랜잭션이고, 어느 하나라도 실패하면 이번에 디스크에 쓴 파일도 지운다.
+	 * 첨부파일 규칙(개수, 크기, 확장자, 내용)에 맞지 않으면 아무것도 저장하지 않고 IllegalArgumentException을 던진다.
+	 * (화면에서는 AttachService.validateFiles로 먼저 확인해 안내한다.)
+	 * @param files - 첨부파일 (없으면 빈 목록 또는 null)
+	 */
+	Long insertComplaint(ComplaintRegisterVO vo, List<UploadedFile> files) throws Exception;
 
 	/**
 	 * 담당자로 배정할 수 있는 사람(사용 중인 담당자 계정)의 목록을 조회한다.

@@ -15,8 +15,12 @@ import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import egovframework.civicflow.attach.service.AttachService;
+import egovframework.civicflow.attach.service.UploadedFile;
+import egovframework.civicflow.attach.web.MultipartUploadedFile;
 import egovframework.civicflow.complaint.service.ComplaintAccessPolicy;
 import egovframework.civicflow.complaint.service.ComplaintActionResult;
 import egovframework.civicflow.complaint.service.ComplaintActions;
@@ -42,6 +46,9 @@ public class ComplaintController {
 
 	@Resource(name = "propertiesService")
 	private EgovPropertyService propertiesService;
+
+	@Resource(name = "attachService")
+	private AttachService attachService;
 
 	/**
 	 * 서버가 계산하거나 로그인 정보로 정해야 하는 값은 요청 파라미터로 받지 않는다.
@@ -140,6 +147,7 @@ public class ComplaintController {
 		model.addAttribute("complaint", complaint);
 		model.addAttribute("historyList", complaintService.selectComplaintHistoryList(complaintId));
 		model.addAttribute("answer", complaintService.selectComplaintAnswer(complaintId));
+		model.addAttribute("attachList", attachService.selectAttachList(complaintId));
 
 		// 이 사용자가 이 민원에 할 수 있는 처리(배정, 처리 시작, 답변·완료, 반려)를 화면에 알려 준다.
 		// 화면의 표시 여부일 뿐이고, 실제 처리는 URL 규칙과 서비스가 다시 확인한다.
@@ -483,11 +491,22 @@ public class ComplaintController {
 	@PostMapping("/complaint/register.do")
 	public String register(@AuthenticationPrincipal CivicUserDetails loginUser,
 			@Valid @ModelAttribute("registerVO") ComplaintRegisterVO registerVO,
-			BindingResult bindingResult, ModelMap model, RedirectAttributes redirectAttributes) throws Exception {
+			BindingResult bindingResult,
+			@RequestParam(name = "files", required = false) MultipartFile[] files,
+			ModelMap model, RedirectAttributes redirectAttributes) throws Exception {
 
 		// 분류는 화면의 선택 목록에서 고르지만 요청은 조작될 수 있으므로, 실제 사용 중인 코드인지 서버에서 확인한다.
 		if (!bindingResult.hasFieldErrors("categoryCode") && !complaintService.isActiveCategory(registerVO.getCategoryCode())) {
 			bindingResult.rejectValue("categoryCode", "invalid", "분류를 선택해 주세요.");
+		}
+
+		// 첨부파일은 개수, 크기, 확장자, 내용을 확인한다. 브라우저가 보내는 파일 형식(Content-Type)은 믿지 않는다. (BR-07, SR-03)
+		List<UploadedFile> uploads = MultipartUploadedFile.listOf(files);
+		if (!uploads.isEmpty()) {
+			String fileError = attachService.validateFiles(0, uploads);
+			if (fileError != null) {
+				bindingResult.reject("invalidFile", fileError + " (파일은 다시 선택해 주세요.)");
+			}
 		}
 
 		if (bindingResult.hasErrors()) {
@@ -497,7 +516,7 @@ public class ComplaintController {
 
 		// 등록자는 요청 값이 아니라 로그인한 사용자로 정한다.
 		registerVO.setRequesterId(loginUser.getUserId());
-		Long complaintId = complaintService.insertComplaint(registerVO);
+		Long complaintId = complaintService.insertComplaint(registerVO, uploads);
 
 		redirectAttributes.addFlashAttribute("message", "민원이 등록되었습니다.");
 		redirectAttributes.addAttribute("complaintId", complaintId);

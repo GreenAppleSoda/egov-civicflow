@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="egovframework.civicflow.attach.service.impl.AttachMapper">
+
+	<resultMap id="attachResult" type="egovframework.civicflow.attach.service.AttachFileVO">
+		<result property="fileId" column="file_id"/>
+		<result property="complaintId" column="complaint_id"/>
+		<result property="originalName" column="original_name"/>
+		<result property="storedName" column="stored_name"/>
+		<result property="fileSize" column="file_size"/>
+		<result property="contentType" column="content_type"/>
+		<result property="createdDateTime" column="created_datetime_text"/>
+	</resultMap>
+
+	<!-- 첨부파일 정보 저장. 디스크 이름(stored_name)은 UNIQUE이고, 생성된 file_id를 fileId에 돌려준다. -->
+	<insert id="insertAttach" parameterType="egovframework.civicflow.attach.service.AttachFileVO"
+		useGeneratedKeys="true" keyProperty="fileId" keyColumn="file_id">
+		INSERT INTO attach_file
+		     ( complaint_id
+		     , original_name
+		     , stored_name
+		     , file_size
+		     , content_type )
+		VALUES
+		     ( #{complaintId}
+		     , #{originalName}
+		     , #{storedName}
+		     , #{fileSize}
+		     , #{contentType} )
+	</insert>
+
+	<select id="selectAttachList" resultMap="attachResult">
+		SELECT file_id
+		     , complaint_id
+		     , original_name
+		     , stored_name
+		     , file_size
+		     , content_type
+		     , DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') AS created_datetime_text
+		  FROM attach_file
+		 WHERE complaint_id = #{complaintId}
+		 ORDER BY file_id
+	</select>
+
+	<!-- 다운로드용 한 건 조회. 민원 조회 범위(BR-02)를 함께 걸어서, 볼 수 없는 민원의 파일은 없는 것과 같다. -->
+	<select id="selectAttach" resultMap="attachResult">
+		SELECT a.file_id
+		     , a.complaint_id
+		     , a.original_name
+		     , a.stored_name
+		     , a.file_size
+		     , a.content_type
+		     , DATE_FORMAT(a.created_at, '%Y-%m-%d %H:%i') AS created_datetime_text
+		  FROM attach_file a
+		  JOIN complaint c ON c.complaint_id = a.complaint_id
+		 WHERE a.file_id = #{fileId}
+		<if test="requesterId != null">
+		   AND c.requester_id = #{requesterId}
+		</if>
+		<if test="officerId != null">
+		   AND c.officer_id = #{officerId}
+		</if>
+	</select>
+
+</mapper>

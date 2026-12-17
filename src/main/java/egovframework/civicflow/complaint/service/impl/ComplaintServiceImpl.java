@@ -1,5 +1,6 @@
 package egovframework.civicflow.complaint.service.impl;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -7,6 +8,8 @@ import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import egovframework.civicflow.attach.service.AttachService;
+import egovframework.civicflow.attach.service.UploadedFile;
 import egovframework.civicflow.common.CodeVO;
 import egovframework.civicflow.complaint.service.ComplaintActionResult;
 import egovframework.civicflow.complaint.service.ComplaintAnswerVO;
@@ -27,6 +30,9 @@ public class ComplaintServiceImpl extends EgovAbstractServiceImpl implements Com
 
 	@Resource(name = "complaintMapper")
 	private ComplaintMapper complaintMapper;
+
+	@Resource(name = "attachService")
+	private AttachService attachService;
 
 	@Override
 	public List<ComplaintVO> selectComplaintList(ComplaintSearchVO searchVO) throws Exception {
@@ -304,6 +310,37 @@ public class ComplaintServiceImpl extends EgovAbstractServiceImpl implements Com
 	@Override
 	@Transactional(rollbackFor = Exception.class)
 	public Long insertComplaint(ComplaintRegisterVO vo) throws Exception {
+		return insertComplaint(vo, Collections.emptyList());
+	}
+
+	/**
+	 * 민원 등록 + 첨부파일. 순서는 민원 -> 최초 이력 -> 첨부파일이다.
+	 * 첨부파일을 마지막에 저장하므로, 앞 단계가 실패하면 디스크에는 아무것도 쓰이지 않고,
+	 * 첨부파일 저장 중에 실패하면 AttachService가 이번에 쓴 파일을 지우며 예외가 트랜잭션을 되돌린다.
+	 * (커밋 자체가 실패하는 극히 드문 경우에 남는 파일은 정리 배치의 대상이다.)
+	 */
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public Long insertComplaint(ComplaintRegisterVO vo, List<UploadedFile> files) throws Exception {
+		List<UploadedFile> uploads = (files == null) ? Collections.emptyList() : files;
+		if (!uploads.isEmpty()) {
+			// 화면에서 확인하지만, 서비스를 다른 곳에서 호출해도 규칙에 맞지 않는 파일이 저장되지 않게 다시 확인한다.
+			String error = attachService.validateFiles(0, uploads);
+			if (error != null) {
+				throw new IllegalArgumentException(error);
+			}
+		}
+
+		Long complaintId = insertComplaintRow(vo);
+
+		if (!uploads.isEmpty()) {
+			attachService.saveFiles(complaintId, uploads);
+		}
+		return complaintId;
+	}
+
+	/** 민원과 최초 이력을 저장하고 새 민원 ID를 돌려준다. */
+	private Long insertComplaintRow(ComplaintRegisterVO vo) throws Exception {
 		// 컨트롤러에서 한 번 검증하지만, 서비스를 다른 곳에서 호출해도 잘못된 분류가 저장되지 않게 다시 확인한다.
 		if (!isActiveCategory(vo.getCategoryCode())) {
 			throw new IllegalArgumentException("사용할 수 없는 민원 분류입니다: " + vo.getCategoryCode());

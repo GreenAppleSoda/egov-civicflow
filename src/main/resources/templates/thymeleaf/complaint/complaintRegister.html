@@ -21,6 +21,20 @@
 			if (submitted) {
 				return false;
 			}
+			// 첨부파일: 브라우저에서 먼저 개수와 크기를 확인해 빠르게 알려 준다. (서버가 다시 확인한다.)
+			var input = document.getElementById('files');
+			if (input && input.files) {
+				if (input.files.length > 3) {
+					alert('첨부파일은 최대 3개까지 등록할 수 있습니다.');
+					return false;
+				}
+				for (var i = 0; i < input.files.length; i++) {
+					if (input.files[i].size > 5 * 1024 * 1024) {
+						alert("'" + input.files[i].name + "' 파일이 5MB를 넘습니다.");
+						return false;
+					}
+				}
+			}
 			if (!confirm('민원을 등록하시겠습니까?')) {
 				return false;
 			}
@@ -49,8 +63,9 @@
 	<h2 class="heading-large">민원 등록</h2>
 
 	<!-- th:action은 나중에 Spring Security(CSRF)를 적용하면 토큰을 자동으로 넣어 준다. -->
+	<!-- 첨부파일을 보내려면 enctype이 multipart/form-data여야 한다. th:action이므로 CSRF 토큰도 함께 들어간다. -->
 	<form id="registerForm" th:action="@{/complaint/register.do}" th:object="${registerVO}" method="post"
-		onsubmit="return complaintRegisterSubmit(this);">
+		enctype="multipart/form-data" onsubmit="return complaintRegisterSubmit(this);">
 
 		<div class="conts-wrap">
 			<div class="fieldset input-form">
@@ -89,6 +104,19 @@
 							oninput="updateCount('content', 4000)"></textarea>
 						<div class="char-count" id="contentCount">0 / 4000</div>
 						<p class="field-error" th:if="${#fields.hasErrors('content')}" th:errors="*{content}"></p>
+					</div>
+				</div>
+
+				<div class="form-group">
+					<div class="form-tit">
+						<label for="files">첨부파일</label>
+					</div>
+					<div class="form-conts">
+						<input type="file" id="files" name="files" class="krds-input" multiple
+							accept=".jpg,.jpeg,.png,.gif,.pdf,.txt,.hwp,.hwpx,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
+						<p style="margin-top: 6px; color: #6b7280; font-size: 0.9rem;">최대 3개, 개당 5MB 이하 · 허용 형식: jpg, jpeg, png, gif, pdf, txt, hwp, hwpx, doc, docx, xls, xlsx, ppt, pptx</p>
+						<!-- 파일 규칙에 맞지 않을 때의 안내 (서버가 확인한 결과) -->
+						<p class="field-error" th:each="e : ${#fields.globalErrors()}" th:text="${e}"></p>
 					</div>
 				</div>
 
