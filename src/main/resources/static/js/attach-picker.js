@@ -13,7 +13,8 @@
  *   #filePickBtn   '파일 선택' 버튼
  *   #fileEmpty     '선택된 파일이 없습니다.' 문구
  *   #fileList      선택한 새 파일 목록
- *   input.js-attach-delete  수정 화면의 기존 파일 삭제 체크박스 (있을 때만)
+ *   input.js-attach-delete  수정 화면의 기존 파일 삭제 체크박스 (있을 때만). 눌린 상태는 줄(li)의 is-deleting 클래스로 표시한다.
+ *   #deleteSummary 수정 화면의 '삭제 예정 N개' 문구 (없어도 된다)
  * 남은 자리 = 최대 개수 - (기존 파일 수 - 삭제 체크한 수). 새 파일은 이 안에서만 담을 수 있다.
  */
 (function () {
@@ -56,6 +57,7 @@
 		var maxSize = parseInt(root.getAttribute('data-max-size'), 10) || 5 * 1024 * 1024;
 		var existing = parseInt(root.getAttribute('data-existing'), 10) || 0;
 		var deleteBoxes = Array.prototype.slice.call(document.querySelectorAll('input.js-attach-delete'));
+		var deleteSummary = document.getElementById('deleteSummary');
 
 		var syncable = canSync();
 		var selected = [];
@@ -63,6 +65,20 @@
 
 		function checkedCount() {
 			return deleteBoxes.filter(function (box) { return box.checked; }).length;
+		}
+
+		// 삭제를 선택한 줄을 표시하고('삭제 예정'), 선택한 개수를 알려 준다. 체크박스 모양에 기대지 않고 눈에 보이게 한다.
+		function refreshDeleteState() {
+			deleteBoxes.forEach(function (box) {
+				var row = box.closest ? box.closest('li') : null;
+				if (!row) { return; }
+				if (box.checked) { row.classList.add('is-deleting'); } else { row.classList.remove('is-deleting'); }
+			});
+			if (deleteSummary) {
+				var count = checkedCount();
+				deleteSummary.textContent = count > 0 ? ('삭제 예정 ' + count + '개 · 수정을 저장하면 삭제됩니다.') : '';
+				deleteSummary.style.display = count > 0 ? 'block' : 'none';
+			}
 		}
 
 		// 새 파일을 담을 수 있는 자리 수
@@ -154,6 +170,7 @@
 					box.checked = true;
 					alert(countMessage + '\n새로 추가한 파일을 먼저 삭제해 주세요.');
 				}
+				refreshDeleteState();
 			});
 		});
 
@@ -164,6 +181,7 @@
 		};
 
 		render();
+		refreshDeleteState();   // 입력 오류로 화면이 다시 열렸을 때처럼 처음부터 체크되어 있는 경우도 표시한다.
 	}
 
 	if (document.readyState === 'loading') {
