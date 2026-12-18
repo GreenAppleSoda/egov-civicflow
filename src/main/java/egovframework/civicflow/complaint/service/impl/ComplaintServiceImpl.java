@@ -1,13 +1,17 @@
 package egovframework.civicflow.complaint.service.impl;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import egovframework.civicflow.attach.service.AttachFileVO;
 import egovframework.civicflow.attach.service.AttachService;
 import egovframework.civicflow.attach.service.UploadedFile;
 import egovframework.civicflow.common.CodeVO;
@@ -236,14 +240,36 @@ public class ComplaintServiceImpl extends EgovAbstractServiceImpl implements Com
 		return ComplaintActionResult.DONE;
 	}
 
-	/**
-	 * 민원 내용 수정. 입력 검증, 상태 확인, 변경 여부 확인을 모두 통과한 뒤에만 저장한다.
-	 * 수정과 이력 저장은 한 트랜잭션이다.
-	 */
 	@Override
 	@Transactional(rollbackFor = Exception.class)
 	public ComplaintActionResult modifyComplaint(ComplaintModifyVO vo) throws Exception {
-		ComplaintDetailVO complaint = complaintMapper.selectComplaint(vo.getComplaintId(), vo.getRequesterId(), null);
+		return modifyComplaint(vo, Collections.emptyList(), Collections.emptyList());
+	}
+
+	/**
+	 * 민원 내용과 첨부파일 수정.
+	 *
+	 * 순서가 중요하다.
+	 * 1) 맨 먼저 민원 행을 잠근다. 잠금 읽기는 항상 최신 값을 읽고, 이 뒤의 읽기는 잠근 이후의 값이므로
+	 *    '현재 첨부파일 개수'와 '현재 내용'이 다른 창의 동시 수정으로 낡은 값이 되지 않는다.
+	 *    (잠그지 않으면 두 창이 각각 파일 1개를 추가해 3개 제한을 넘길 수 있다.)
+	 * 2) 입력 검증, 변경 여부 확인을 통과한 뒤에만 저장한다. 실패 결과는 아무것도 저장하지 않은 상태에서 돌려준다.
+	 * 3) 저장 순서는 내용 -> 새 파일 -> 파일 삭제 -> 이력. 앞 단계가 실패하면 뒤 단계는 실행되지 않고, 트랜잭션이 DB를 되돌린다.
+	 *    디스크는 AttachService가 정리한다. (새 파일은 롤백 시 삭제, 삭제한 파일은 커밋 뒤에 삭제)
+	 */
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public ComplaintActionResult modifyComplaint(ComplaintModifyVO vo, List<UploadedFile> files, List<Long> deleteFileIds) throws Exception {
+		Long complaintId = vo.getComplaintId();
+		Long requesterId = vo.getRequesterId();
+
+		if (complaintMapper.lockReceivedComplaint(complaintId, requesterId) != 1) {
+			// 본인의 접수 상태 민원이 아니다. 없는 민원/남의 민원인지, 접수 상태가 아닌 것인지 구분한다.
+			ComplaintDetailVO found = complaintMapper.selectComplaint(complaintId, requesterId, null);
+			return (found == null) ? ComplaintActionResult.NOT_FOUND : ComplaintActionResult.INVALID_STATE;
+		}
+
+		ComplaintDetailVO complaint = complaintMapper.selectComplaint(complaintId, requesterId, null);
 		if (complaint == null) {
 			return ComplaintActionResult.NOT_FOUND;
 		}
@@ -257,17 +283,50 @@ public class ComplaintServiceImpl extends EgovAbstractServiceImpl implements Com
 			return ComplaintActionResult.INVALID_INPUT;
 		}
 
+		// 첨부파일: 삭제 대상은 이 민원의 파일만 인정하고, 남는 파일 + 새 파일이 규칙에 맞는지 확인한다.
+		List<UploadedFile> uploads = (files == null) ? Collections.emptyList() : files;
+		Set<Long> deletes = new LinkedHashSet<>();
+		if (deleteFileIds != null) {
+			for (Long id : deleteFileIds) {
+				if (id != null) {
+					deletes.add(id);
+				}
+			}
+		}
+		if (!uploads.isEmpty() || !deletes.isEmpty()) {
+			Set<Long> existingIds = new LinkedHashSet<>();
+			for (AttachFileVO file : attachService.selectAttachList(complaintId)) {
+				existingIds.add(file.getFileId());
+			}
+			deletes.retainAll(existingIds);
+			if (!uploads.isEmpty()) {
+				int remaining = existingIds.size() - deletes.size();
+				if (attachService.validateFiles(remaining, uploads) != null) {
+					return ComplaintActionResult.INVALID_INPUT;
+				}
+			}
+		}
+
 		// 줄바꿈 표기(\r\n, \n)만 다른 경우는 같은 내용으로 본다.
-		if (vo.getCategoryCode().equals(complaint.getCategoryCode())
+		boolean textChanged = !(vo.getCategoryCode().equals(complaint.getCategoryCode())
 				&& title.equals(complaint.getTitle())
-				&& Objects.equals(normalizeLineBreak(content), normalizeLineBreak(complaint.getContent()))) {
+				&& Objects.equals(normalizeLineBreak(content), normalizeLineBreak(complaint.getContent())));
+		boolean fileChanged = !uploads.isEmpty() || !deletes.isEmpty();
+		if (!textChanged && !fileChanged) {
 			return ComplaintActionResult.NO_CHANGE;
 		}
 
-		if (complaintMapper.updateComplaintContent(vo.getComplaintId(), vo.getRequesterId(), vo.getCategoryCode(), title, content) != 1) {
+		if (textChanged
+				&& complaintMapper.updateComplaintContent(complaintId, requesterId, vo.getCategoryCode(), title, content) != 1) {
 			return ComplaintActionResult.INVALID_STATE;
 		}
-		saveHistory(vo.getComplaintId(), "RECEIVED", "RECEIVED", vo.getRequesterId(), null, "민원 내용 수정");
+		if (!uploads.isEmpty()) {
+			attachService.saveFiles(complaintId, uploads);
+		}
+		if (!deletes.isEmpty()) {
+			attachService.deleteFiles(complaintId, new ArrayList<>(deletes));
+		}
+		saveHistory(complaintId, "RECEIVED", "RECEIVED", requesterId, null, "민원 내용 수정");
 		return ComplaintActionResult.DONE;
 	}
 

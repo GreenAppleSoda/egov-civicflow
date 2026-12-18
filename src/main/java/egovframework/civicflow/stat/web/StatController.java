@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import egovframework.civicflow.attach.service.AttachService;
 import egovframework.civicflow.complaint.service.ComplaintService;
 import egovframework.civicflow.security.CivicUserDetails;
 import egovframework.civicflow.stat.service.StatDailyVO;
@@ -31,6 +32,9 @@ public class StatController {
 
 	@Resource(name = "complaintService")
 	private ComplaintService complaintService;
+
+	@Resource(name = "attachService")
+	private AttachService attachService;
 
 	/**
 	 * 통계 화면: 선택한 기간의 일별, 분류별 통계와 현재 상태별 건수, 기한 초과 건수.
@@ -100,6 +104,20 @@ public class StatController {
 
 		int count = statService.markOverdue();
 		redirectAttributes.addFlashAttribute("message", "기한이 지난 진행 중 민원 " + count + "건에 기한 초과를 표시했습니다.");
+		return "redirect:/admin/stat/list.do";
+	}
+
+	/** 첨부파일 정리를 수동으로 실행한다. (BT-03) 저장 폴더에서 DB에 없고 충분히 오래된 파일을 지운다. */
+	@PostMapping("/admin/stat/attach-cleanup.do")
+	public String cleanupAttachFiles(@AuthenticationPrincipal CivicUserDetails loginUser,
+			ModelMap model, HttpServletResponse response, RedirectAttributes redirectAttributes) throws Exception {
+
+		if (!"ADMIN".equals(loginUser.getRole())) {
+			return forbidden(model, response);
+		}
+
+		int count = attachService.cleanupOrphanFiles();
+		redirectAttributes.addFlashAttribute("message", "DB에 없는 첨부파일(고아 파일) " + count + "개를 삭제했습니다.");
 		return "redirect:/admin/stat/list.do";
 	}
 

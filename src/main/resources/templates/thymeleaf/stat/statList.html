@@ -191,6 +191,15 @@
 		</form>
 	</div>
 
+	<div class="admin-box">
+		<strong>첨부파일 정리 실행 (BT-03)</strong>
+		<p class="muted" style="margin: 4px 0 12px;">저장 폴더에서 DB에 등록되지 않은 파일(등록이나 수정이 도중에 실패하면 남을 수 있는 파일)을 지웁니다. 등록이 진행 중인 새 파일을 지우지 않도록 24시간이 지난 파일만 지웁니다.</p>
+		<form th:action="@{/admin/stat/attach-cleanup.do}" method="post"
+			onsubmit="return confirm('DB에 없는 첨부파일을 삭제하시겠습니까?');">
+			<button type="submit" class="krds-btn medium secondary">첨부파일 정리 실행</button>
+		</form>
+	</div>
+
 </div>
 </body>
 </html>

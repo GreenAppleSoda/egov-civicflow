@@ -62,4 +62,21 @@
 		</if>
 	</select>
 
+	<!-- 수정 화면에서 삭제를 선택한 파일. 민원 번호 조건이 함께 걸려 있어서 다른 민원의 파일은 지워지지 않는다. -->
+	<delete id="deleteAttachByIds">
+		DELETE FROM attach_file
+		 WHERE complaint_id = #{complaintId}
+		   AND file_id IN
+		<foreach collection="fileIds" item="fileId" open="(" separator="," close=")">
+		       #{fileId}
+		</foreach>
+	</delete>
+
+	<!-- 정리 배치(BT-03)에서 이 이름의 파일이 DB에 등록되어 있는지 확인한다. -->
+	<select id="countByStoredName" resultType="int">
+		SELECT COUNT(*)
+		  FROM attach_file
+		 WHERE stored_name = #{storedName}
+	</select>
+
 </mapper>

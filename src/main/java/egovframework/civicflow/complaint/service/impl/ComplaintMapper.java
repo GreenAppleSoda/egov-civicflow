@@ -59,6 +59,12 @@ public interface ComplaintMapper {
 	int insertComplaintAnswer(@Param("complaintId") Long complaintId, @Param("officerId") Long officerId,
 			@Param("content") String content) throws Exception;
 
+	/**
+	 * 본인이 등록한 접수 상태의 민원 행을 잠그고(SELECT ... FOR UPDATE) 1을 돌려준다. 아니면 0.
+	 * 수정 도중에 관리자가 담당자를 배정하거나 같은 사용자가 다른 창에서 수정해도, 이 트랜잭션이 끝날 때까지 기다리게 한다.
+	 */
+	int lockReceivedComplaint(@Param("complaintId") Long complaintId, @Param("requesterId") Long requesterId) throws Exception;
+
 	/** 본인이 등록한 접수 상태의 민원 내용을 바꾼다. 바뀐 행이 없으면 0 (그 사이 상태가 바뀜) */
 	int updateComplaintContent(@Param("complaintId") Long complaintId, @Param("requesterId") Long requesterId,
 			@Param("categoryCode") String categoryCode, @Param("title") String title, @Param("content") String content) throws Exception;

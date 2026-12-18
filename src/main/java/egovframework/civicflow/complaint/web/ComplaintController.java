@@ -1,7 +1,9 @@
 package egovframework.civicflow.complaint.web;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.egovframe.rte.fdl.property.EgovPropertyService;
 import org.egovframe.rte.ptl.mvc.tags.ui.pagination.PaginationInfo;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import egovframework.civicflow.attach.service.AttachFileVO;
 import egovframework.civicflow.attach.service.AttachService;
 import egovframework.civicflow.attach.service.UploadedFile;
 import egovframework.civicflow.attach.web.MultipartUploadedFile;
@@ -324,6 +327,9 @@ public class ComplaintController {
 
 		model.addAttribute("modifyVO", modifyVO);
 		model.addAttribute("categoryList", complaintService.selectCodeList("COMPLAINT_CATEGORY"));
+		// 본인의 접수 상태 민원임을 위에서 확인했으므로, 기존 첨부파일 목록을 보여 줄 수 있다.
+		model.addAttribute("attachList", attachService.selectAttachList(complaintId));
+		model.addAttribute("checkedIds", new ArrayList<Long>());
 		return "complaint/complaintModify";
 	}
 
@@ -336,6 +342,8 @@ public class ComplaintController {
 			@RequestParam(name = "complaintId", required = false) String complaintIdParam,
 			@Valid @ModelAttribute("modifyVO") ComplaintModifyVO modifyVO, BindingResult bindingResult,
 			@ModelAttribute("searchVO") ComplaintSearchVO searchVO, BindingResult searchBindingResult,
+			@RequestParam(name = "files", required = false) MultipartFile[] files,
+			@RequestParam(name = "deleteFileIds", required = false) String[] deleteFileIds,
 			ModelMap model, HttpServletResponse response, RedirectAttributes redirectAttributes) throws Exception {
 
 		if (!"CITIZEN".equals(loginUser.getRole())) {
@@ -358,12 +366,42 @@ public class ComplaintController {
 		if (!bindingResult.hasFieldErrors("categoryCode") && !complaintService.isActiveCategory(modifyVO.getCategoryCode())) {
 			bindingResult.rejectValue("categoryCode", "invalid", "분류를 선택해 주세요.");
 		}
-		if (bindingResult.hasErrors()) {
-			model.addAttribute("categoryList", complaintService.selectCodeList("COMPLAINT_CATEGORY"));
-			return "complaint/complaintModify";
+		// 새 파일과 삭제할 파일 번호. 삭제 번호에서 숫자가 아닌 값(조작)은 버린다.
+		List<UploadedFile> uploads = MultipartUploadedFile.listOf(files);
+		List<Long> deleteIds = parseIds(deleteFileIds);
+
+		List<AttachFileVO> existing = null;
+		if (!uploads.isEmpty() || !deleteIds.isEmpty()) {
+			// 파일을 건드리는 요청이므로, 먼저 본인의 접수 상태 민원인지 확인한다. 다른 사람의 민원이면 파일 정보를 읽지 않는다.
+			ComplaintDetailVO owned = complaintService.selectComplaint(complaintId,
+					ComplaintAccessPolicy.scopeOf(loginUser.getRole(), loginUser.getUserId()));
+			if (owned == null) {
+				return notFound(model, response);
+			}
+			if (!"RECEIVED".equals(owned.getStatus())) {
+				addSearchContext(redirectAttributes, searchVO, complaintId);
+				redirectAttributes.addFlashAttribute("errorMessage", MODIFY_STATE_MESSAGE);
+				return "redirect:/complaint/detail.do";
+			}
+
+			// 남는 파일(기존 - 삭제) + 새 파일이 규칙에 맞는지 확인한다. 삭제 번호는 이 민원의 파일만 인정한다.
+			existing = attachService.selectAttachList(complaintId);
+			Set<Long> existingIds = new LinkedHashSet<>();
+			for (AttachFileVO file : existing) {
+				existingIds.add(file.getFileId());
+			}
+			deleteIds.retainAll(existingIds);
+			String fileError = attachService.validateFiles(existing.size() - deleteIds.size(), uploads);
+			if (fileError != null) {
+				bindingResult.reject("invalidFile", fileError + " (파일은 다시 선택해 주세요.)");
+			}
 		}
 
-		ComplaintActionResult result = complaintService.modifyComplaint(modifyVO);
+		if (bindingResult.hasErrors()) {
+			return redisplayModify(loginUser, complaintId, deleteIds, existing, model, response);
+		}
+
+		ComplaintActionResult result = complaintService.modifyComplaint(modifyVO, uploads, deleteIds);
 		if (result == ComplaintActionResult.NOT_FOUND) {
 			return notFound(model, response);
 		}
@@ -385,6 +423,41 @@ public class ComplaintController {
 				break;
 		}
 		return "redirect:/complaint/detail.do";
+	}
+
+	/**
+	 * 입력 오류로 수정 화면을 다시 보여 줄 때 필요한 값(분류 목록, 기존 첨부파일 목록, 삭제 체크 상태)을 담는다.
+	 * 기존 첨부파일 목록을 아직 확인하지 않았다면 먼저 본인의 민원인지 확인한다. (남의 민원의 파일 이름이 보이지 않게)
+	 */
+	private String redisplayModify(CivicUserDetails loginUser, Long complaintId, List<Long> checkedIds,
+			List<AttachFileVO> existing, ModelMap model, HttpServletResponse response) throws Exception {
+		List<AttachFileVO> attachList = existing;
+		if (attachList == null) {
+			ComplaintDetailVO owned = complaintService.selectComplaint(complaintId,
+					ComplaintAccessPolicy.scopeOf(loginUser.getRole(), loginUser.getUserId()));
+			if (owned == null) {
+				return notFound(model, response);
+			}
+			attachList = attachService.selectAttachList(complaintId);
+		}
+		model.addAttribute("categoryList", complaintService.selectCodeList("COMPLAINT_CATEGORY"));
+		model.addAttribute("attachList", attachList);
+		model.addAttribute("checkedIds", checkedIds);
+		return "complaint/complaintModify";
+	}
+
+	/** 삭제할 파일 번호를 숫자로 바꾼다. 숫자가 아니거나 비어 있는 값은 버리고, 중복은 한 번만 둔다. */
+	private List<Long> parseIds(String[] values) {
+		Set<Long> ids = new LinkedHashSet<>();
+		if (values != null) {
+			for (String value : values) {
+				Long id = toLong(value);
+				if (id != null) {
+					ids.add(id);
+				}
+			}
+		}
+		return new ArrayList<>(ids);
 	}
 
 	private static final String MODIFY_STATE_MESSAGE =

@@ -2,10 +2,19 @@ package egovframework.civicflow.attach.service.impl;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import egovframework.civicflow.attach.service.AttachFileVO;
 import egovframework.civicflow.attach.service.AttachPolicy;
@@ -22,6 +31,10 @@ public class AttachServiceImpl implements AttachService {
 
 	@Resource(name = "attachStorage")
 	private AttachStorage attachStorage;
+
+	/** 고아 파일 정리에서 이 시간(시간 단위)보다 새로운 파일은 지우지 않는다. */
+	@Value("${batch.attach.min-age-hours:24}")
+	private long minAgeHours = 24;
 
 	@Override
 	public String validateFiles(int existingCount, List<UploadedFile> files) throws IOException {
@@ -81,6 +94,20 @@ public class AttachServiceImpl implements AttachService {
 				attachMapper.insertAttach(vo);
 				saved.add(vo);
 			}
+			// 호출한 쪽의 트랜잭션이 롤백되거나 커밋에 실패하면, 이번에 디스크에 쓴 파일은 남기지 않는다.
+			// (예외가 saveFiles 밖에서 나는 경우도 여기서 막는다.)
+			if (TransactionSynchronizationManager.isSynchronizationActive()) {
+				TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+					@Override
+					public void afterCompletion(int status) {
+						if (status != STATUS_COMMITTED) {
+							for (String name : writtenNames) {
+								attachStorage.deleteQuietly(name);
+							}
+						}
+					}
+				});
+			}
 			return saved;
 		} catch (Exception | Error e) {
 			// 이번 호출에서 디스크에 쓴 파일은 되돌린다. (DB 행은 호출한 쪽의 트랜잭션이 되돌린다.)
@@ -104,6 +131,83 @@ public class AttachServiceImpl implements AttachService {
 	@Override
 	public InputStream open(AttachFileVO file) throws IOException {
 		return attachStorage.open(file.getStoredName());
+	}
+
+	@Override
+	public int deleteFiles(Long complaintId, List<Long> fileIds) throws Exception {
+		if (fileIds == null || fileIds.isEmpty()) {
+			return 0;
+		}
+		// 이 민원에 속한 파일만 대상으로 한다. 다른 민원의 파일 번호가 섞여 들어와도 지우지 않는다.
+		List<AttachFileVO> owned = new ArrayList<>();
+		for (AttachFileVO file : attachMapper.selectAttachList(complaintId)) {
+			if (fileIds.contains(file.getFileId())) {
+				owned.add(file);
+			}
+		}
+		if (owned.isEmpty()) {
+			return 0;
+		}
+
+		List<Long> ids = new ArrayList<>();
+		List<String> storedNames = new ArrayList<>();
+		for (AttachFileVO file : owned) {
+			ids.add(file.getFileId());
+			storedNames.add(file.getStoredName());
+		}
+		int deleted = attachMapper.deleteAttachByIds(complaintId, ids);
+
+		// 디스크의 파일은 DB 변경이 커밋된 뒤에 지운다. 롤백되면 지우지 않는다.
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					for (String name : storedNames) {
+						attachStorage.deleteQuietly(name);
+					}
+				}
+			});
+		} else {
+			for (String name : storedNames) {
+				attachStorage.deleteQuietly(name);
+			}
+		}
+		return deleted;
+	}
+
+	@Override
+	public int cleanupOrphanFiles() throws Exception {
+		return cleanupOrphanFiles(Duration.ofHours(minAgeHours));
+	}
+
+	@Override
+	public int cleanupOrphanFiles(Duration minAge) throws Exception {
+		Path baseDir = attachStorage.getBaseDir();
+		if (!Files.isDirectory(baseDir)) {
+			return 0;
+		}
+		Instant limit = Instant.now().minus(minAge);
+		int deleted = 0;
+		try (DirectoryStream<Path> stream = Files.newDirectoryStream(baseDir)) {
+			for (Path path : stream) {
+				String name = path.getFileName().toString();
+				// 우리가 만든 형식(UUID.확장자)의 일반 파일만 대상으로 한다. 폴더, 링크, 다른 이름의 파일은 건드리지 않는다.
+				if (!AttachPolicy.isValidStoredName(name) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+					continue;
+				}
+				// 등록이 진행 중인 새 파일일 수 있으므로 충분히 오래된 것만 지운다.
+				if (Files.getLastModifiedTime(path).toInstant().isAfter(limit)) {
+					continue;
+				}
+				if (attachMapper.countByStoredName(name) > 0) {
+					continue;
+				}
+				if (attachStorage.deleteQuietly(name)) {
+					deleted++;
+				}
+			}
+		}
+		return deleted;
 	}
 
 }

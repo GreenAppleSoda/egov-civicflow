@@ -9,8 +9,20 @@
 	<link rel="stylesheet" type="text/css" th:href="@{/css/egovframe.css}"/>
 	<style>
 		.required { color: #d32f2f; }
-		.field-error { color: #d32f2f; margin-top: 6px; font-size: 0.9rem; }
-		.char-count { text-align: right; color: #6b7280; font-size: 0.9rem; margin-top: 4px; }
+		.field-error { color: #d32f2f; margin-top: 6px; font-size: 14px; }
+		.char-count { text-align: right; color: #6b7280; font-size: 14px; margin-top: 4px; }
+
+		/* 첨부파일: 기존 파일 목록(삭제 선택), 파일 선택 버튼, 새로 고른 파일 목록 */
+		.file-picker { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid #9ca3af; border-radius: 8px; background: #fff; }
+		.file-empty { color: #6b7280; font-size: 15px; }
+		.file-list { list-style: none; margin: 10px 0 0; padding: 0; }
+		.file-item { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 10px 14px; border: 1px solid #e5e7eb; border-radius: 8px; background: #f9fafb; font-size: 15px; }
+		.file-name { flex: 1; min-width: 0; word-break: break-all; }
+		.file-size { color: #6b7280; white-space: nowrap; }
+		.file-delete { display: flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
+		.file-sub { margin: 14px 0 0; font-weight: 600; font-size: 15px; }
+		.file-hint { margin-top: 10px; font-size: 14px; line-height: 1.7; color: #4b5563; }
+		.file-hint strong { color: #111827; }
 	</style>
 
 	<script th:inline="javascript">
@@ -20,6 +32,14 @@
 		function complaintModifySubmit(form) {
 			if (submitted) {
 				return false;
+			}
+			// 첨부파일: 삭제 선택과 새 파일을 합쳐서 3개를 넘지 않는지 확인한다. (서버가 다시 확인한다.)
+			if (window.AttachPicker) {
+				var attachError = window.AttachPicker.validate();
+				if (attachError) {
+					alert(attachError);
+					return false;
+				}
 			}
 			if (!confirm('민원 내용을 수정하시겠습니까?')) {
 				return false;
@@ -38,6 +58,9 @@
 			updateCount('content', 4000);
 		});
 	</script>
+
+	<!-- 첨부파일 선택 목록 (등록과 수정 화면이 함께 쓰는 스크립트) -->
+	<script th:src="@{/js/attach-picker.js}" defer></script>
 </head>
 
 <body>
@@ -49,8 +72,9 @@
 	<h2 class="heading-large">민원 수정</h2>
 	<p style="color: #6b7280;">접수 상태에서만 수정할 수 있고, 수정한 사실은 처리 이력에 남습니다.</p>
 
+	<!-- 첨부파일을 보내려면 enctype이 multipart/form-data여야 한다. th:action이므로 CSRF 토큰도 함께 들어간다. -->
 	<form th:action="@{/citizen/complaint/modify.do}" th:object="${modifyVO}" method="post"
-		onsubmit="return complaintModifySubmit(this);">
+		enctype="multipart/form-data" onsubmit="return complaintModifySubmit(this);">
 
 		<!-- 민원 번호와, 저장 후 상세의 '목록으로'가 같은 검색 조건으로 돌아가도록 목록의 검색 조건을 함께 보낸다. -->
 		<input type="hidden" name="complaintId" th:value="${modifyVO.complaintId}">
@@ -96,6 +120,45 @@
 							oninput="updateCount('content', 4000)"></textarea>
 						<div class="char-count" id="contentCount">0 / 4000</div>
 						<p class="field-error" th:if="${#fields.hasErrors('content')}" th:errors="*{content}"></p>
+					</div>
+				</div>
+
+				<div class="form-group">
+					<div class="form-tit">
+						<label for="files">첨부파일</label>
+					</div>
+					<div class="form-conts">
+						<div id="attachPicker" data-max-files="3" data-max-size="5242880"
+							th:attr="data-existing=${attachList != null ? #lists.size(attachList) : 0}">
+
+							<!-- 이미 등록된 첨부파일: 지울 파일을 체크한다. (체크한 파일은 수정을 저장할 때 삭제된다.) -->
+							<ul class="file-list" th:if="${attachList != null and not #lists.isEmpty(attachList)}">
+								<li class="file-item" th:each="f : ${attachList}">
+									<span class="file-name" th:text="${f.originalName}"></span>
+									<span class="file-size" th:text="${f.sizeText}"></span>
+									<label class="file-delete">
+										<input type="checkbox" class="js-attach-delete" name="deleteFileIds" th:value="${f.fileId}"
+											th:checked="${checkedIds != null and checkedIds.contains(f.fileId)}"> 삭제
+									</label>
+								</li>
+							</ul>
+
+							<p class="file-sub">파일 추가</p>
+							<!-- 실제로 서버에 전송되는 파일 입력. 화면에는 아래의 버튼과 목록으로 보여 준다. -->
+							<input type="file" id="files" name="files" multiple hidden
+								accept=".jpg,.jpeg,.png,.gif,.pdf,.txt,.hwp,.hwpx,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
+							<div class="file-picker" style="margin-top: 8px;">
+								<button type="button" id="filePickBtn" class="krds-btn medium secondary">파일 선택</button>
+								<span id="fileEmpty" class="file-empty">선택된 파일이 없습니다.</span>
+							</div>
+							<ul id="fileList" class="file-list"></ul>
+							<div class="file-hint">
+								<div><strong>최대 3개, 개당 5MB 이하</strong> (기존 파일을 삭제하면 그만큼 더 추가할 수 있습니다.)</div>
+								<div>허용 형식: jpg, jpeg, png, gif, pdf, txt, hwp, hwpx, doc, docx, xls, xlsx, ppt, pptx</div>
+							</div>
+						</div>
+						<!-- 파일 규칙에 맞지 않을 때의 안내 (서버가 확인한 결과) -->
+						<p class="field-error" th:each="e : ${#fields.globalErrors()}" th:text="${e}"></p>
 					</div>
 				</div>
 

@@ -307,6 +307,19 @@
 		     , #{content} )
 	</insert>
 
+	<!--
+		수정 시작 때 본인의 접수 상태 민원 행을 잠근다. 잠근 행은 이 트랜잭션이 끝날 때까지 다른 트랜잭션이 바꿀 수 없다.
+		(담당자 배정 UPDATE는 기다렸다가, 수정이 끝난 뒤 실행된다.) 조건에 맞는 행이 없으면 0이다.
+	-->
+	<select id="lockReceivedComplaint" resultType="int">
+		SELECT COUNT(*)
+		  FROM complaint
+		 WHERE complaint_id = #{complaintId}
+		   AND requester_id = #{requesterId}
+		   AND status = 'RECEIVED'
+		   FOR UPDATE
+	</select>
+
 	<!-- 민원인의 내용 수정: 본인 민원이고 접수 상태일 때만 바뀐다. (BR-05) 접수 일시와 처리 기한은 그대로 둔다. -->
 	<update id="updateComplaintContent">
 		UPDATE complaint

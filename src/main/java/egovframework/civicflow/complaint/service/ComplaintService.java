@@ -128,6 +128,18 @@ public interface ComplaintService {
 	ComplaintActionResult modifyComplaint(ComplaintModifyVO vo) throws Exception;
 
 	/**
+	 * 민원 내용과 첨부파일을 함께 수정한다. (FR-C-05, BR-05, BR-07, BR-10)
+	 * - 시작할 때 민원 행을 잠가서, 수정하는 동안 배정 등으로 상태가 바뀌거나 다른 창에서 동시에 수정하지 못하게 한다.
+	 * - 삭제할 파일 번호는 이 민원의 파일만 인정한다. (다른 민원의 번호는 무시)
+	 * - 남는 파일과 새 파일의 합이 3개를 넘거나 새 파일이 규칙에 맞지 않으면 INVALID_INPUT이고 아무것도 저장하지 않는다.
+	 * - 글과 파일 모두 바뀐 것이 없으면 NO_CHANGE, 파일만 바뀌어도 DONE이며 이력(접수 -> 접수)에 남는다.
+	 * - 삭제한 파일은 커밋 뒤에 디스크에서 지우고, 롤백되면 이번에 쓴 새 파일을 지운다.
+	 * @param files - 새로 추가할 파일 (없으면 빈 목록 또는 null)
+	 * @param deleteFileIds - 삭제할 기존 파일 번호 (없으면 빈 목록 또는 null)
+	 */
+	ComplaintActionResult modifyComplaint(ComplaintModifyVO vo, List<UploadedFile> files, List<Long> deleteFileIds) throws Exception;
+
+	/**
 	 * 공통코드 목록을 조회한다. (사용 중인 코드만, 정렬 순서대로)
 	 * @param groupCode - 코드 그룹 (예: COMPLAINT_CATEGORY)
 	 * @return 코드 목록
