@@ -12,7 +12,9 @@
 		.login-msg { margin-bottom: 16px; padding: 12px 16px; border-radius: 6px; }
 		.login-msg.error { border: 1px solid #d32f2f; background: #fdecea; color: #b71c1c; }
 		.login-msg.info { border: 1px solid #1a73e8; background: #e8f0fe; color: #174ea6; }
-		.login-links { margin-top: 20px; text-align: center; font-size: 15px; }
+		/* 회원가입: 글자 링크는 밑줄이 없어 링크로 보이지 않으므로, 로그인 버튼 아래에 같은 너비의 테두리 버튼으로 둔다. */
+		.login-signup { margin-top: 28px; text-align: center; }
+		.login-signup p { margin: 0 0 10px; font-size: 15px; color: #4b5563; }
 	</style>
 </head>
 
@@ -62,7 +64,10 @@
 			</div>
 		</form>
 
-		<p class="login-links">아직 계정이 없으신가요? <a th:href="@{/signup.do}">회원가입</a></p>
+		<div class="login-signup">
+			<p>아직 계정이 없으신가요?</p>
+			<a class="krds-btn medium secondary" style="display: flex; width: 100%; box-sizing: border-box;" th:href="@{/signup.do}">회원가입</a>
+		</div>
 	</div>
 
 </div>
