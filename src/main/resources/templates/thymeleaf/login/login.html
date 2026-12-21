@@ -12,6 +12,7 @@
 		.login-msg { margin-bottom: 16px; padding: 12px 16px; border-radius: 6px; }
 		.login-msg.error { border: 1px solid #d32f2f; background: #fdecea; color: #b71c1c; }
 		.login-msg.info { border: 1px solid #1a73e8; background: #e8f0fe; color: #174ea6; }
+		.login-links { margin-top: 20px; text-align: center; font-size: 15px; }
 	</style>
 </head>
 
@@ -21,9 +22,18 @@
 	<div class="login-box">
 		<h2 class="heading-large">로그인</h2>
 
-		<!-- 아이디가 없는지, 비밀번호가 틀렸는지, 비활성 계정인지는 구분해서 알려 주지 않는다. (계정 존재 여부 노출 방지) -->
-		<div class="login-msg error" role="alert" th:if="${param.error}">
+		<!--
+			아이디가 없는지, 비밀번호가 틀렸는지, 비활성 계정인지는 구분해서 알려 주지 않는다. (계정 존재 여부 노출 방지)
+			연속으로 실패해 잠긴 계정(SR-07)만 안내가 다르다. 잠긴 동안에는 맞는 비밀번호로도 로그인할 수 없다.
+		-->
+		<div class="login-msg error" role="alert" th:if="${param.error != null and param.error[0] == 'locked'}"
+			th:text="|로그인에 여러 번 실패하여 계정이 잠겼습니다. ${lockMinutes}분 뒤에 다시 시도해 주세요.|">
+		</div>
+		<div class="login-msg error" role="alert" th:if="${param.error != null and param.error[0] != 'locked'}">
 			아이디 또는 비밀번호가 올바르지 않습니다. 계속 로그인할 수 없으면 관리자에게 문의해 주세요.
+		</div>
+		<div class="login-msg info" role="status" th:if="${param.registered}">
+			회원가입이 완료되었습니다. 로그인해 주세요.
 		</div>
 		<div class="login-msg info" role="status" th:if="${param.logout}">
 			로그아웃되었습니다.
@@ -51,6 +61,8 @@
 				<button type="submit" class="krds-btn medium" style="width: 100%;">로그인</button>
 			</div>
 		</form>
+
+		<p class="login-links">아직 계정이 없으신가요? <a th:href="@{/signup.do}">회원가입</a></p>
 	</div>
 
 </div>

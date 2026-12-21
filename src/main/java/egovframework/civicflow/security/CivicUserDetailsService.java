@@ -26,7 +26,7 @@ public class CivicUserDetailsService implements UserDetailsService {
 			throw new UsernameNotFoundException("사용자를 찾을 수 없습니다.");
 		}
 		return new CivicUserDetails(user.getUserId(), user.getLoginId(), user.getPasswordHash(),
-				user.getUserName(), user.getUserRole(), "Y".equals(user.getUseYn()));
+				user.getUserName(), user.getUserRole(), "Y".equals(user.getUseYn()), !"Y".equals(user.getLockedYn()));
 	}
 
 }

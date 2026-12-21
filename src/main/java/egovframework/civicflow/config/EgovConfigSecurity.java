@@ -16,6 +16,8 @@ import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.accept.HeaderContentNegotiationStrategy;
 
+import egovframework.civicflow.security.CivicAuthenticationFailureHandler;
+
 /**
  * 인증(로그인) 설정 (FR-C-01, SR-01, SR-02, SR-04).
  * - 로그인하지 않으면 정적 파일과 로그인 화면 외에는 접근할 수 없다.
@@ -53,6 +55,8 @@ public class EgovConfigSecurity {
 				.requestMatchers("/css/**", "/js/**", "/images/**", "/img/**", "/fonts/**", "/favicon.ico", "/.well-known/**").permitAll()
 				// 로그인 화면, 오류 화면
 				.requestMatchers("/login.do", "/error").permitAll()
+				// 회원가입 화면과 아이디 중복 확인 (로그인하기 전에 쓰는 기능)
+				.requestMatchers("/signup.do", "/signup/check-id.do").permitAll()
 				// 관리 기능(/admin/**)은 관리자만. 담당자 배정 등이 여기에 속한다.
 				.requestMatchers("/admin/**").hasRole("ADMIN")
 				// 처리 기능(/officer/**)은 담당자만. 처리 시작, 답변·완료, 반려가 여기에 속한다.
@@ -73,7 +77,8 @@ public class EgovConfigSecurity {
 				.passwordParameter("password")
 				// 로그인 전에 가려던 화면이 있으면 그곳으로, 없으면 민원 목록으로 이동한다.
 				.defaultSuccessUrl("/complaint/list.do")
-				.failureUrl("/login.do?error")
+				// 실패하면 로그인 화면으로 돌려보낸다. 잠긴 계정(SR-07)은 안내가 달라서 사유를 구분해 알린다.
+				.failureHandler(new CivicAuthenticationFailureHandler())
 				.permitAll())
 			.logout(logout -> logout
 				// CSRF 보호 때문에 로그아웃은 POST로 요청한다. (화면의 로그아웃 버튼이 폼으로 보낸다.)

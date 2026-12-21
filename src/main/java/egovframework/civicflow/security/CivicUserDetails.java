@@ -26,9 +26,17 @@ public class CivicUserDetails implements UserDetails, CredentialsContainer {
 	private final String userName;
 	private final String role;
 	private final boolean enabled;
+	private final boolean accountNonLocked;
 	private String passwordHash;
 
 	public CivicUserDetails(Long userId, String loginId, String passwordHash, String userName, String role, boolean enabled) {
+		this(userId, loginId, passwordHash, userName, role, enabled, true);
+	}
+
+	/** accountNonLocked가 false이면 연속 로그인 실패로 잠긴 계정이다. (SR-07) */
+	public CivicUserDetails(Long userId, String loginId, String passwordHash, String userName, String role,
+			boolean enabled, boolean accountNonLocked) {
+		this.accountNonLocked = accountNonLocked;
 		this.userId = userId;
 		this.loginId = loginId;
 		this.passwordHash = passwordHash;
@@ -76,9 +84,10 @@ public class CivicUserDetails implements UserDetails, CredentialsContainer {
 		return true;
 	}
 
+	/** 연속 로그인 실패로 잠긴 계정이면 false. Spring Security는 비밀번호를 비교하기 전에 이것부터 확인한다. */
 	@Override
 	public boolean isAccountNonLocked() {
-		return true;
+		return accountNonLocked;
 	}
 
 	@Override

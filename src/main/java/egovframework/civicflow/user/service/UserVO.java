@@ -21,10 +21,16 @@ public class UserVO implements Serializable {
 	private String userName;
 	private String email;
 
+	/** 연락처 (선택). 없으면 null */
+	private String phone;
+
 	/** CITIZEN / OFFICER / ADMIN */
 	private String userRole;
 
 	/** 사용 여부 (Y/N). N이면 로그인할 수 없다. */
 	private String useYn;
+
+	/** 계정이 잠겨 있는지 (Y/N). 연속 로그인 실패로 잠긴 시간이 아직 지나지 않았으면 Y. DB 시각으로 판단한다. */
+	private String lockedYn;
 
 }

@@ -4,7 +4,7 @@
 |---|---|
 | 프로젝트 | eGov-CivicFlow (민원 접수·처리 시스템) |
 | 기준 문서 | [01-requirements-spec.md](01-requirements-spec.md) v0.4 |
-| 문서 버전 | v0.2 |
+| 문서 버전 | v0.3 |
 | 작성일 | 2026-11-22 |
 | DB | MariaDB (InnoDB, utf8mb4) |
 | DDL | `schema.sql` (테이블 생성), `seed.sql` (샘플 데이터) |
@@ -32,6 +32,8 @@ erDiagram
         VARCHAR phone
         VARCHAR user_role
         CHAR use_yn
+        INT login_fail_count
+        DATETIME locked_until
         DATETIME created_at
         DATETIME updated_at
     }
@@ -121,6 +123,7 @@ erDiagram
 - PK는 `BIGINT AUTO_INCREMENT`이다. (`code`, `stat_daily`는 복합 PK)
 - Y/N 값은 `CHAR(1)`로 저장하고 CHECK로 제한한다.
 - 외래키는 모두 `ON DELETE RESTRICT`이다. 민원과 이력은 삭제하지 않는 데이터이며, 사용자도 삭제하지 않고 `use_yn = 'N'`으로 비활성화한다.
+- 로그인 시도 제한(SR-07)을 위해 `users`에 `login_fail_count`(연속 실패 횟수)와 `locked_until`(잠금 해제 시각, NULL이면 잠기지 않음)을 둔다. 잠금 여부는 앱 서버가 아니라 DB의 현재 시각으로 판단한다. 기존 DB는 `03-migration-login-lock.sql`로 컬럼을 추가한다.
 - 컬럼 이름 `role` 대신 `user_role`을 쓴다. (예약어와 혼동될 여지를 피하기 위함)
 
 ### 2.2 이력과 재배정 (BR-01, BR-09)
@@ -180,3 +183,4 @@ erDiagram
 |---|---|---|
 | v0.1 | 2026-11-22 | 초안 작성 |
 | v0.2 | 2026-12-05 | 수정·취소 이력 규칙(BR-10), 종결 일시 규칙 추가 |
+| v0.3 | 2026-12-19 | users에 로그인 실패 횟수와 잠금 시각 컬럼 추가(SR-07) |
