@@ -59,7 +59,9 @@
 
 		var verifiedId = null;      // 중복 확인에서 '사용 가능'으로 확인된 아이디
 		var submitted = false;
-		var checkUrl = (form.getAttribute('action') || '/signup.do').replace(/signup\.do$/, 'signup/check-id.do');
+		// 중복 확인 주소: 폼의 data-check-url(관리자 계정 생성 화면)을 우선 쓰고, 없으면 가입 주소에서 만든다.
+		var checkUrl = form.getAttribute('data-check-url') || (form.getAttribute('action') || '/signup.do').replace(/signup\.do$/, 'signup/check-id.do');
+		var role = document.getElementById('userRole');   // 관리자 계정 생성 화면에만 있다.
 
 		function setNote(element, text, state) {
 			if (!element) { return; }
@@ -128,6 +130,7 @@
 			if (confirm.value !== password.value) { return { field: confirm, message: '비밀번호가 서로 다릅니다.' }; }
 			if (userName && userName.value.trim() === '') { return { field: userName, message: '이름을 입력해 주세요.' }; }
 			if (email && email.value.trim() === '') { return { field: email, message: '이메일을 입력해 주세요.' }; }
+			if (role && role.value === '') { return { field: role, message: '역할을 선택해 주세요.' }; }
 			return null;
 		}
 

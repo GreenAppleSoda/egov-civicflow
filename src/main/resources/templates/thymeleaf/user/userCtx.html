@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- 사용자 상세의 처리 폼(활성/비활성, 잠금 해제)마다 필요한 숨김 값. th:replace로 가져다 쓴다.
+     사용자 번호와, 처리 후 상세의 '목록으로'가 같은 검색 조건으로 돌아가도록 목록의 검색 조건을 함께 보낸다. -->
+<th:block th:fragment="ctx">
+	<input type="hidden" name="userId" th:value="${user.userId}">
+	<input type="hidden" name="pageIndex" th:value="${searchVO.pageIndex}">
+	<input type="hidden" name="searchRole" th:value="${searchVO.searchRole}">
+	<input type="hidden" name="searchStatus" th:value="${searchVO.searchStatus}">
+	<input type="hidden" name="searchKeyword" th:value="${searchVO.searchKeyword}">
+</th:block>
+
+</body>
+</html>

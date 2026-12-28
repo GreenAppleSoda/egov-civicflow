@@ -9,6 +9,7 @@
 		<a th:href="@{/complaint/list.do}">민원 목록</a>
 		<!-- 통계는 관리자에게만 보인다. (서버도 /admin/** 을 관리자만 접근하게 막는다.) -->
 		<a th:if="${loginUser.role == 'ADMIN'}" th:href="@{/admin/stat/list.do}">통계</a>
+		<a th:if="${loginUser.role == 'ADMIN'}" th:href="@{/admin/user/list.do}">사용자 관리</a>
 	</nav>
 	<div style="display: flex; align-items: center; gap: 12px;">
 		<span>

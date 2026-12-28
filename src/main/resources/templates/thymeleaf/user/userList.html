@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+	<title>사용자 관리</title>
+
+	<link rel="stylesheet" type="text/css" th:href="@{/css/component/output.css}"/>
+	<link rel="stylesheet" type="text/css" th:href="@{/css/egovframe.css}"/>
+	<style>
+		.filter { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 16px 0; }
+		.filter .field { width: 180px; max-width: 100%; }
+		.filter .field.wide { width: 280px; }
+		.filter .field .krds-input, .filter .field .krds-form-select { width: 100%; box-sizing: border-box; margin: 0; }
+		.filter .spacer { flex: 1; }
+		.badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+		.badge.b-ok { background: #e6f4ea; color: #15803d; }
+		.badge.b-lock { background: #fdecea; color: #b71c1c; }
+		.badge.b-off { background: #eceff3; color: #6b7280; }
+		.msg { margin-bottom: 16px; padding: 12px 16px; border-radius: 6px; }
+		.msg.info { border: 1px solid #1a73e8; background: #e8f0fe; color: #174ea6; }
+		.msg.error { border: 1px solid #d32f2f; background: #fdecea; color: #b71c1c; }
+	</style>
+
+	<script>
+		function userSearch() {
+			document.getElementById('pageIndex').value = 1;
+			document.getElementById('listForm').submit();
+		}
+		function userPagination(pageIndex) {
+			document.getElementById('pageIndex').value = pageIndex;
+			document.getElementById('listForm').submit();
+		}
+	</script>
+</head>
+
+<body>
+<div id="container" class="inner">
+
+	<div th:replace="~{common/header :: userbar}"></div>
+
+	<h2 class="heading-large">사용자 관리</h2>
+
+	<!-- 처리 결과 안내 (계정 생성 뒤 한 번만 보인다.) -->
+	<div class="msg info" role="status" th:if="${message != null}" th:text="${message}"></div>
+	<div class="msg error" role="alert" th:if="${errorMessage != null}" th:text="${errorMessage}"></div>
+
+	<form id="listForm" th:action="@{/admin/user/list.do}" method="get" class="filter" onsubmit="userSearch(); return false;">
+		<input type="hidden" id="pageIndex" name="pageIndex" th:value="${searchVO.pageIndex}">
+		<div class="field">
+			<select name="searchRole" class="krds-form-select" title="역할">
+				<option value="">전체 역할</option>
+				<option value="CITIZEN" th:selected="${searchVO.searchRole == 'CITIZEN'}">민원인</option>
+				<option value="OFFICER" th:selected="${searchVO.searchRole == 'OFFICER'}">담당자</option>
+				<option value="ADMIN" th:selected="${searchVO.searchRole == 'ADMIN'}">관리자</option>
+			</select>
+		</div>
+		<div class="field">
+			<select name="searchStatus" class="krds-form-select" title="상태">
+				<option value="">전체 상태</option>
+				<option value="ACTIVE" th:selected="${searchVO.searchStatus == 'ACTIVE'}">사용</option>
+				<option value="LOCKED" th:selected="${searchVO.searchStatus == 'LOCKED'}">잠김</option>
+				<option value="INACTIVE" th:selected="${searchVO.searchStatus == 'INACTIVE'}">비활성</option>
+			</select>
+		</div>
+		<div class="field wide">
+			<input type="text" name="searchKeyword" maxlength="50" th:value="${searchVO.searchKeyword}" class="krds-input"
+				placeholder="아이디, 이름, 이메일 검색" title="검색어">
+		</div>
+		<button type="submit" class="krds-btn medium">검색</button>
+		<span class="spacer"></span>
+		<a class="krds-btn medium secondary" th:href="@{/admin/user/create.do}">계정 만들기</a>
+	</form>
+
+	<div class="krds-table-wrap">
+		<table class="tbl col data">
+			<colgroup>
+				<col style="width: 8%;">
+				<col style="width: 16%;">
+				<col style="width: 14%;">
+				<col style="width: 25%;">
+				<col style="width: 10%;">
+				<col style="width: 10%;">
+				<col style="width: 17%;">
+			</colgroup>
+			<thead>
+				<tr>
+					<th scope="col" class="text-center">번호</th>
+					<th scope="col" class="text-center">아이디</th>
+					<th scope="col" class="text-center">이름</th>
+					<th scope="col" class="text-center">이메일</th>
+					<th scope="col" class="text-center">역할</th>
+					<th scope="col" class="text-center">상태</th>
+					<th scope="col" class="text-center">가입일시</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr th:each="row, iterStat : ${resultList}">
+					<td class="text-center"
+						th:text="${paginationInfo.totalRecordCount - ((searchVO.pageIndex - 1) * searchVO.pageUnit) - iterStat.index}"></td>
+					<td class="text-center">
+						<a th:href="@{/admin/user/detail.do(userId=${row.userId}, pageIndex=${searchVO.pageIndex}, searchRole=${searchVO.searchRole}, searchStatus=${searchVO.searchStatus}, searchKeyword=${searchVO.searchKeyword})}"
+							th:text="${row.loginId}" style="text-decoration: underline;"></a>
+					</td>
+					<td class="text-center" th:text="${row.userName}"></td>
+					<td th:text="${row.email}"></td>
+					<td class="text-center" th:text="${row.roleName}"></td>
+					<td class="text-center">
+						<span class="badge" th:classappend="${row.statusCode == 'ACTIVE'} ? 'b-ok' : (${row.statusCode == 'LOCKED'} ? 'b-lock' : 'b-off')"
+							th:text="${row.statusText}"></span>
+					</td>
+					<td class="text-center" th:text="${row.createdDateTime}"></td>
+				</tr>
+				<tr th:if="${#lists.isEmpty(resultList)}">
+					<td class="text-center" colspan="7">조건에 맞는 사용자가 없습니다.</td>
+				</tr>
+			</tbody>
+		</table>
+	</div>
+
+	<div id="paging" class="krds-pagination w-page"
+		th:utext="${#egovKrdsPaginationRenderer.renderPagination(paginationInfo, 'userPagination')}"></div>
+
+</div>
+</body>
+</html>

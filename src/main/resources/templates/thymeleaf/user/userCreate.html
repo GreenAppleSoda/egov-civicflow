@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+	<title>계정 만들기</title>
+
+	<link rel="stylesheet" type="text/css" th:href="@{/css/component/output.css}"/>
+	<link rel="stylesheet" type="text/css" th:href="@{/css/egovframe.css}"/>
+	<style>
+		.signup-box { max-width: 560px; margin: 40px auto; }
+		.required { color: #d32f2f; }
+		.hint { margin: 6px 0 0; font-size: 14px; color: #6b7280; }
+
+		/* 항목 간격은 회원가입 화면과 같다: 이름 -> 입력칸 8px, 입력칸 -> 안내 6px, 항목 -> 다음 항목 28px */
+		.signup-field { margin-bottom: 28px; }
+		.signup-field > label { display: block; margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+		.signup-field .krds-input, .signup-field .krds-form-select { margin: 0; box-sizing: border-box; width: 100%; }
+		.field-note, .field-error { margin: 6px 0 0; font-size: 14px; line-height: 1.5; }
+		.field-note:empty { display: none; }
+		.field-note.ok { color: #15803d; }
+		.field-note.bad { color: #d32f2f; }
+		.field-error { color: #d32f2f; }
+
+		.id-row { display: flex; gap: 8px; align-items: stretch; }
+		.id-row .krds-input { flex: 1; min-width: 0; width: auto; }
+		.id-row button { flex: 0 0 auto; white-space: nowrap; }
+
+		.pw-rules { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; line-height: 1.5; color: #6b7280; }
+		.pw-rules li { position: relative; padding: 2px 0 2px 24px; }
+		.pw-rules li::before { content: '○'; position: absolute; left: 0; }
+		.pw-rules li.ok { color: #15803d; }
+		.pw-rules li.ok::before { content: '✔'; }
+		.pw-rules li.bad { color: #d32f2f; }
+		.pw-rules li.bad::before { content: '✖'; }
+	</style>
+
+	<!-- 회원가입 화면과 같은 스크립트(아이디 중복 확인, 비밀번호 규칙 안내, 제출 전 확인)를 쓴다. -->
+	<script th:src="@{/js/signup.js}" defer></script>
+</head>
+
+<body>
+<div id="container" class="inner">
+
+	<div th:replace="~{common/header :: userbar}"></div>
+
+	<div class="signup-box">
+		<h2 class="heading-large">계정 만들기</h2>
+		<p class="hint">담당자 또는 관리자 계정을 만듭니다. 민원인은 회원가입 화면에서 직접 가입합니다. 정한 비밀번호는 사용자에게 직접 전달해 주세요.</p>
+
+		<!-- th:action을 쓰면 CSRF 토큰이 숨김 필드로 자동 포함된다. 아이디 중복 확인은 회원가입과 같은 주소를 쓴다. -->
+		<form id="signupForm" th:action="@{/admin/user/create.do}" th:attr="data-check-url=@{/signup/check-id.do}"
+			th:object="${userCreateVO}" method="post" novalidate style="margin-top: 28px;">
+
+			<div class="signup-field">
+				<label for="userRole">역할 <span class="required">*</span></label>
+				<select id="userRole" class="krds-form-select" th:field="*{userRole}">
+					<option value="">역할을 선택하세요</option>
+					<option value="OFFICER">담당자 (민원을 처리합니다)</option>
+					<option value="ADMIN">관리자 (모든 민원과 사용자를 관리합니다)</option>
+				</select>
+				<p class="field-error" th:if="${#fields.hasErrors('userRole')}" th:errors="*{userRole}"></p>
+			</div>
+
+			<div class="signup-field">
+				<label for="loginId">아이디 <span class="required">*</span></label>
+				<div class="id-row">
+					<input type="text" id="loginId" class="krds-input" th:field="*{loginId}" maxlength="20" autocomplete="off"
+						placeholder="영문 소문자로 시작, 소문자·숫자·밑줄 4~20자">
+					<button type="button" id="checkIdBtn" class="krds-btn medium secondary">중복 확인</button>
+				</div>
+				<p id="idMessage" class="field-note" role="status" aria-live="polite"></p>
+				<p class="field-error" th:if="${#fields.hasErrors('loginId')}" th:errors="*{loginId}"></p>
+			</div>
+
+			<div class="signup-field">
+				<label for="password">초기 비밀번호 <span class="required">*</span></label>
+				<input type="password" id="password" name="password" class="krds-input" maxlength="20" autocomplete="new-password">
+				<ul id="passwordRules" class="pw-rules">
+					<li data-rule="allowed">영문, 숫자, 특수문자만 사용 (공백, 한글 불가)</li>
+					<li data-rule="length">8~20자</li>
+					<li data-rule="kinds">대문자, 소문자, 숫자, 특수문자 중 3가지 이상 (10자 이상이면 2가지 이상)</li>
+					<li data-rule="repeat">같은 문자를 3번 이상 연속으로 쓰지 않기</li>
+					<li data-rule="personal">아이디와 이름(영문)을 포함하지 않기</li>
+				</ul>
+				<p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
+			</div>
+
+			<div class="signup-field">
+				<label for="passwordConfirm">비밀번호 확인 <span class="required">*</span></label>
+				<input type="password" id="passwordConfirm" name="passwordConfirm" class="krds-input" maxlength="20" autocomplete="new-password">
+				<p id="confirmMessage" class="field-note" role="status" aria-live="polite"></p>
+				<p class="field-error" th:if="${#fields.hasErrors('passwordConfirm')}" th:errors="*{passwordConfirm}"></p>
+			</div>
+
+			<div class="signup-field">
+				<label for="userName">이름 <span class="required">*</span></label>
+				<input type="text" id="userName" class="krds-input" th:field="*{userName}" maxlength="50" autocomplete="off">
+				<p class="field-error" th:if="${#fields.hasErrors('userName')}" th:errors="*{userName}"></p>
+			</div>
+
+			<div class="signup-field">
+				<label for="email">이메일 <span class="required">*</span></label>
+				<input type="text" id="email" class="krds-input" th:field="*{email}" maxlength="100" inputmode="email" autocomplete="off">
+				<p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+			</div>
+
+			<div class="signup-field">
+				<label for="phone">연락처 (선택)</label>
+				<input type="text" id="phone" class="krds-input" th:field="*{phone}" maxlength="13" inputmode="tel" autocomplete="off"
+					placeholder="010-1234-5678">
+				<p class="field-error" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></p>
+			</div>
+
+			<div style="margin-top: 36px; display: flex; gap: 12px; justify-content: space-between;">
+				<a class="krds-btn medium secondary" th:href="@{/admin/user/list.do}">취소</a>
+				<button type="submit" class="krds-btn medium">계정 만들기</button>
+			</div>
+		</form>
+	</div>
+
+</div>
+</body>
+</html>

@@ -1,8 +1,11 @@
 package egovframework.civicflow.user.service.impl;
 
+import java.util.List;
+
 import org.apache.ibatis.annotations.Param;
 import org.egovframe.rte.psl.dataaccess.mapper.EgovMapper;
 
+import egovframework.civicflow.user.service.UserSearchVO;
 import egovframework.civicflow.user.service.UserVO;
 
 /** 사용자 데이터 처리 매퍼. SQL은 User_SQL.xml에 있다. */
@@ -31,5 +34,22 @@ public interface UserMapper {
 
 	/** 로그인에 성공하면 실패 횟수와 잠금을 지운다. 지울 것이 없으면 아무 행도 바뀌지 않는다. */
 	int resetLoginFailure(@Param("loginId") String loginId);
+
+	/** 사용자 목록의 총 건수 (검색 조건 적용) */
+	int selectUserListTotCnt(UserSearchVO searchVO);
+
+	/** 사용자 목록 한 페이지 (최신 가입순). 비밀번호 해시는 조회하지 않는다. */
+	List<UserVO> selectUserList(UserSearchVO searchVO);
+
+	/** 사용자 한 명의 상세 + 담당자의 배정/처리중 민원 수. 없으면 null */
+	UserVO selectUserDetail(@Param("userId") Long userId);
+
+	/** 사용 중인 관리자의 ID를 잠그고(FOR UPDATE) 돌려준다. 마지막 관리자 보호에 쓴다. */
+	List<Long> selectActiveAdminIdsForUpdate();
+
+	int updateUseYn(@Param("userId") Long userId, @Param("useYn") String useYn);
+
+	/** 실패 횟수와 잠금을 지운다. 지울 것이 없으면 0 */
+	int unlockUser(@Param("userId") Long userId);
 
 }

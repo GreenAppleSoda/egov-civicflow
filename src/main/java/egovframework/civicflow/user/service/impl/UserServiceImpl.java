@@ -24,6 +24,14 @@ public class UserServiceImpl implements UserService {
 
 	@Override
 	public SignupResult signup(SignupVO vo) throws Exception {
+		return createAccount(vo, "CITIZEN");
+	}
+
+	@Override
+	public SignupResult createAccount(SignupVO vo, String role) throws Exception {
+		if (!"CITIZEN".equals(role) && !"OFFICER".equals(role) && !"ADMIN".equals(role)) {
+			throw new IllegalArgumentException("허용되지 않은 역할입니다.");
+		}
 		// 컨트롤러가 이미 확인하지만, 이 서비스를 다른 곳에서 호출해도 규칙에 맞지 않는 계정이 만들어지지 않게 다시 확인한다.
 		if (!SignupVO.isValidLoginId(vo.getLoginId())) {
 			throw new IllegalArgumentException("아이디 형식이 올바르지 않습니다.");
@@ -47,7 +55,7 @@ public class UserServiceImpl implements UserService {
 		user.setUserName(vo.getUserName());
 		user.setEmail(email);
 		user.setPhone(vo.getPhone());
-		user.setUserRole("CITIZEN");
+		user.setUserRole(role);
 		user.setUseYn("Y");
 
 		try {

@@ -12,6 +12,13 @@ public interface UserService {
 	 */
 	SignupResult signup(SignupVO vo) throws Exception;
 
+	/**
+	 * 지정한 역할로 계정을 만든다. 회원가입(민원인)과 관리자의 계정 생성(담당자, 관리자)이 같은 규칙을 쓰도록 한 곳에 둔다.
+	 * 비밀번호 정책, 아이디와 이메일 중복 확인, 해시 저장은 signup과 같다. 역할은 CITIZEN, OFFICER, ADMIN만 허용한다.
+	 * 입력으로 받은 값이 아니라 호출한 쪽(서버 코드)이 정한 역할이어야 한다.
+	 */
+	SignupResult createAccount(SignupVO vo, String role) throws Exception;
+
 	/** 아이디를 쓸 수 있는지(형식이 맞고 아직 없는지) 확인한다. 아이디 중복 확인 버튼에서 쓴다. */
 	boolean isLoginIdAvailable(String loginId) throws Exception;
 

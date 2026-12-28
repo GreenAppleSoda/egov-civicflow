@@ -98,4 +98,116 @@
 		   AND (login_fail_count &lt;&gt; 0 OR locked_until IS NOT NULL)
 	</update>
 
+	<!-- ================= 관리자: 사용자 관리 (FR-A-01) ================= -->
+
+	<resultMap id="userAdminResult" type="egovframework.civicflow.user.service.UserVO">
+		<result property="userId" column="user_id"/>
+		<result property="loginId" column="login_id"/>
+		<result property="userName" column="user_name"/>
+		<result property="email" column="email"/>
+		<result property="phone" column="phone"/>
+		<result property="userRole" column="user_role"/>
+		<result property="useYn" column="use_yn"/>
+		<result property="lockedYn" column="locked_yn"/>
+		<result property="loginFailCount" column="login_fail_count"/>
+		<result property="createdDateTime" column="created_datetime"/>
+		<result property="lockedUntilText" column="locked_until_text"/>
+		<result property="assignedCount" column="assigned_cnt"/>
+		<result property="inProgressCount" column="in_progress_cnt"/>
+	</resultMap>
+
+	<!--
+		검색 조건. 목록과 총 건수가 같은 조건을 쓰도록 한 곳에 둔다.
+		상태: 비활성(use_yn=N)이 잠김보다 우선한다. 잠김은 '사용 중이면서 잠금 시각이 아직 지나지 않은' 계정이다. (DB 시각 기준)
+		키워드: ESCAPE '!' 와 짝을 이루어, 키워드의 %, _ 는 그 글자 그대로 찾는다. (UserSearchVO.getKeywordPattern)
+	-->
+	<sql id="userSearchCondition">
+		<if test="searchRole != null and searchRole != ''">
+			AND user_role = #{searchRole}
+		</if>
+		<if test="searchStatus == 'ACTIVE'">
+			AND use_yn = 'Y' AND NOT (locked_until IS NOT NULL AND locked_until &gt; NOW())
+		</if>
+		<if test="searchStatus == 'INACTIVE'">
+			AND use_yn = 'N'
+		</if>
+		<if test="searchStatus == 'LOCKED'">
+			AND use_yn = 'Y' AND locked_until IS NOT NULL AND locked_until &gt; NOW()
+		</if>
+		<if test="searchKeyword != null and searchKeyword != ''">
+			AND ( login_id  LIKE CONCAT('%', #{keywordPattern}, '%') ESCAPE '!'
+			   OR user_name LIKE CONCAT('%', #{keywordPattern}, '%') ESCAPE '!'
+			   OR email     LIKE CONCAT('%', #{keywordPattern}, '%') ESCAPE '!' )
+		</if>
+	</sql>
+
+	<select id="selectUserListTotCnt" resultType="int">
+		SELECT COUNT(*)
+		  FROM users
+		 WHERE 1 = 1
+		<include refid="userSearchCondition"/>
+	</select>
+
+	<select id="selectUserList" resultMap="userAdminResult">
+		SELECT user_id
+		     , login_id
+		     , user_name
+		     , email
+		     , phone
+		     , user_role
+		     , use_yn
+		     , IF(locked_until IS NOT NULL AND locked_until &gt; NOW(), 'Y', 'N') AS locked_yn
+		     , login_fail_count
+		     , DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') AS created_datetime
+		  FROM users
+		 WHERE 1 = 1
+		<include refid="userSearchCondition"/>
+		 ORDER BY user_id DESC
+		 LIMIT #{firstIndex}, #{recordCountPerPage}
+	</select>
+
+	<!-- 상세. 담당자의 '배정' 상태 민원 수와 '처리중' 민원 수를 함께 센다. (비활성화 가능 여부와 안내에 쓴다.) -->
+	<select id="selectUserDetail" resultMap="userAdminResult">
+		SELECT u.user_id
+		     , u.login_id
+		     , u.user_name
+		     , u.email
+		     , u.phone
+		     , u.user_role
+		     , u.use_yn
+		     , IF(u.locked_until IS NOT NULL AND u.locked_until &gt; NOW(), 'Y', 'N') AS locked_yn
+		     , u.login_fail_count
+		     , DATE_FORMAT(u.created_at, '%Y-%m-%d %H:%i') AS created_datetime
+		     , IF(u.locked_until IS NOT NULL AND u.locked_until &gt; NOW(), DATE_FORMAT(u.locked_until, '%Y-%m-%d %H:%i'), NULL) AS locked_until_text
+		     , (SELECT COUNT(*) FROM complaint c WHERE c.officer_id = u.user_id AND c.status = 'ASSIGNED') AS assigned_cnt
+		     , (SELECT COUNT(*) FROM complaint c WHERE c.officer_id = u.user_id AND c.status = 'IN_PROGRESS') AS in_progress_cnt
+		  FROM users u
+		 WHERE u.user_id = #{userId}
+	</select>
+
+	<!-- 사용 중인 관리자를 잠근다. 관리자 비활성화가 동시에 들어와도 한 번에 하나씩 처리되게 한다. -->
+	<select id="selectActiveAdminIdsForUpdate" resultType="long">
+		SELECT user_id
+		  FROM users
+		 WHERE user_role = 'ADMIN'
+		   AND use_yn = 'Y'
+		 ORDER BY user_id
+		   FOR UPDATE
+	</select>
+
+	<update id="updateUseYn">
+		UPDATE users
+		   SET use_yn = #{useYn}
+		 WHERE user_id = #{userId}
+	</update>
+
+	<!-- 잠금 해제. 이미 깨끗하면 0행(관리자가 눌러도 바뀔 것이 없음) -->
+	<update id="unlockUser">
+		UPDATE users
+		   SET login_fail_count = 0
+		     , locked_until = NULL
+		 WHERE user_id = #{userId}
+		   AND (login_fail_count &lt;&gt; 0 OR locked_until IS NOT NULL)
+	</update>
+
 </mapper>
