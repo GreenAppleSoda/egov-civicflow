@@ -25,14 +25,19 @@
 		<h2 class="heading-large">로그인</h2>
 
 		<!--
-			아이디가 없는지, 비밀번호가 틀렸는지, 비활성 계정인지는 구분해서 알려 주지 않는다. (계정 존재 여부 노출 방지)
-			연속으로 실패해 잠긴 계정(SR-07)만 안내가 다르다. 잠긴 동안에는 맞는 비밀번호로도 로그인할 수 없다.
+			아이디가 없는지, 비밀번호가 틀렸는지는 구분해서 알려 주지 않는다. (계정 존재 여부 노출 방지)
+			안내가 다른 경우는 두 가지이다.
+			- 잠김(SR-07): 연속 실패로 잠긴 계정. 비밀번호를 비교하기 전에 확인하므로 맞는 비밀번호로도 로그인할 수 없다.
+			- 비활성: 비밀번호가 맞은 사람에게만 보인다. 비밀번호를 모르는 사람에게는 일반 실패 안내와 같다.
 		-->
 		<div class="login-msg error" role="alert" th:if="${param.error != null and param.error[0] == 'locked'}"
 			th:text="|로그인에 여러 번 실패하여 계정이 잠겼습니다. ${lockMinutes}분 뒤에 다시 시도해 주세요.|">
 		</div>
-		<div class="login-msg error" role="alert" th:if="${param.error != null and param.error[0] != 'locked'}">
-			아이디 또는 비밀번호가 올바르지 않습니다. 계속 로그인할 수 없으면 관리자에게 문의해 주세요.
+		<div class="login-msg error" role="alert" th:if="${param.error != null and param.error[0] == 'disabled'}">
+			이 계정은 사용이 중지(비활성화)되어 로그인할 수 없습니다. 비밀번호를 다시 설정해도 로그인할 수 없으니, 관리자에게 문의해 주세요.
+		</div>
+		<div class="login-msg error" role="alert" th:if="${param.error != null and param.error[0] != 'locked' and param.error[0] != 'disabled'}">
+			아이디 또는 비밀번호가 올바르지 않습니다. 계속 로그인할 수 없으면 계정이 잠겼거나 사용이 중지되었을 수 있으니 관리자에게 문의해 주세요.
 		</div>
 		<div class="login-msg info" role="status" th:if="${param.registered}">
 			회원가입이 완료되었습니다. 로그인해 주세요.

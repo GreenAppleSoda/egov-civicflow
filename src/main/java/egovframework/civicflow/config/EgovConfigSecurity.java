@@ -5,8 +5,10 @@ import java.util.Set;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -17,6 +19,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.accept.HeaderContentNegotiationStrategy;
 
 import egovframework.civicflow.security.CivicAuthenticationFailureHandler;
+import egovframework.civicflow.security.CivicAuthenticationProvider;
 
 /**
  * 인증(로그인) 설정 (FR-C-01, SR-01, SR-02, SR-04).
@@ -32,6 +35,16 @@ public class EgovConfigSecurity {
 	@Bean
 	public PasswordEncoder passwordEncoder() {
 		return new BCryptPasswordEncoder();
+	}
+
+	/**
+	 * 로그인 인증기. 이 빈이 있으면 Spring Security가 기본 인증기 대신 이것을 쓴다.
+	 * 잠긴 계정은 비밀번호를 비교하기 전에, 비활성 계정은 비밀번호가 맞은 뒤에 확인하도록 순서를 바꾼 인증기이다.
+	 * (자세한 이유는 CivicAuthenticationProvider 설명 참고)
+	 */
+	@Bean
+	public AuthenticationProvider authenticationProvider(UserDetailsService userDetailsService, PasswordEncoder passwordEncoder) {
+		return new CivicAuthenticationProvider(userDetailsService, passwordEncoder);
 	}
 
 	@Bean
